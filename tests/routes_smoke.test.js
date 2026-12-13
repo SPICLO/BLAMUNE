@@ -88,6 +88,10 @@ function requeteBrute(port, chemin, entetes) {
     NODE_ENV: 'test',
     PORT: String(port),
     BLAMUNE_DATA_DIR: dataDir,
+    // Meme convention que tests/run.js : le mot de passe admin vient de
+    // l'environnement, jamais du depot. Le panneau s'authentifie par une
+    // SESSION (X-Session), il faut donc pouvoir se connecter pour l'obtenir.
+    ADMIN_MDP: 'mot-de-passe-admin-de-test',
     // Ce smoke enchaine une dizaine de mutations /admin (suppressions de
     // compte) en quelques secondes : sans ce plafond, il tombe en 429 au
     // 6e appel et les controles suivants passent pour des echecs.
@@ -269,11 +273,37 @@ function requeteBrute(port, chemin, entetes) {
   const session = (corps) => {
     try {
       const d = JSON.parse(corps);
-      return { ego: d.ego, uid: d.uid };
+      return { ego: d.ego, uid: d.uid, session: d.session };
     } catch (e) {
       return {};
     }
   };
+
+  // POST de formulaire (x-www-form-urlencoded), comme le client.
+  function posterForm(chemin, corps) {
+    return new Promise((resolve) => {
+      const req = http.request(
+        {
+          host: '127.0.0.1',
+          port,
+          path: chemin,
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'Content-Length': Buffer.byteLength(corps)
+          }
+        },
+        (res) => {
+          let t = '';
+          res.on('data', (d) => (t += d));
+          res.on('end', () => resolve({ code: res.statusCode, corps: t, json: session(t) }));
+        }
+      );
+      req.on('error', (e) => resolve({ code: 0, corps: String(e), json: {} }));
+      req.write(corps);
+      req.end();
+    });
+  }
 
   const compte = await poster(
     '/register',
@@ -302,7 +332,66 @@ function requeteBrute(port, chemin, entetes) {
   }
 
   const adminCompte = compteAdmin();
+  // Comportement normal d'un client : le compte admin se connecte et parle
+  // a /admin avec son EGO (le controle d'acces passe avant la restriction
+  // de preuve, qui ne vise que l'identite). La SESSION (X-Session) est le
+  // second jeu, exige par le panneau dashboard.
   const hAdmin = enTete(adminCompte && adminCompte.ego, adminCompte && adminCompte.uid);
+  const loginAdmin = await posterForm(
+    '/login',
+    'pseudo=' + encodeURIComponent('admin') + '&mdp=' + encodeURIComponent(env.ADMIN_MDP)
+  );
+  if (loginAdmin.json && loginAdmin.json.session) {
+    hAdmin['X-Session'] = loginAdmin.json.session;
+  }
+  const hAdminSession = { 'X-Session': String((loginAdmin.json && loginAdmin.json.session) || '') };
+  // Reouverture d'une session admin apres changement de mdp (voir 3e
+  // partie : le changement revoque toutes les sessions du compte).
+  async function nouvelleSessionAdmin() {
+    const lg = await posterForm('/login', 'pseudo=admin&mdp=' + encodeURIComponent('nouveaumdp1'));
+    hAdminSession['X-Session'] = String((lg.json && lg.json.session) || '');
+    hAdmin['X-Session'] = hAdminSession['X-Session'];
+    return lg.code === 200 && !!lg.json.session;
+  }
+
+  // Toute route /admin doit refuser l'ego seul : c'est le coeur du
+  // durcissement (un ego fuite en logs ne doit pas administrer).
+  console.log('');
+  console.log('  -- panneau admin : ego seul refuse --');
+  let extraE = 0;
+  const verifE = (bon, libelle, detail) => {
+    extraE++;
+    if (bon) {
+      ok++;
+      console.log('  [OK ] ' + libelle.padEnd(36) + (detail || ''));
+    } else {
+      ko.push('admin ego seul : ' + libelle);
+      console.log('  [KO ] ' + libelle.padEnd(36) + (detail || ''));
+    }
+  };
+  if (u.ego && adminCompte) {
+    // Controle d'acces d'abord : un uid de compte non admin est refuse,
+    // que l'ego soit present ou non (le panneau est ferme).
+    const rEgo = await requete(port, '/admin/data', 'GET', hUtilisateur);
+    verifE(rEgo.code === 403, 'admin/data refuse un compte non admin', '-> HTTP ' + rEgo.code);
+    const rAnonyme = await requete(port, '/admin/users', 'GET', {});
+    verifE(rAnonyme.code === 403, 'admin/users refuse sans identite', '-> HTTP ' + rAnonyme.code);
+    // Restriction de preuve : un EGO seul ne suffit plus (il fuit dans les
+    // logs). Seules une session, ou un compte non admin, ne passent pas.
+    const rEgoInvente = await requete(port, '/admin/users', 'GET', {
+      'X-UID': adminCompte.uid,
+      'X-EGO': 'ego-invente'
+    });
+    verifE(
+      rEgoInvente.code === 403,
+      'admin/users refuse un ego invente',
+      '-> HTTP ' + rEgoInvente.code
+    );
+    const rSess = await requete(port, '/admin/data', 'GET', hAdminSession);
+    verifE(rSess.code === 200, 'admin/data accepte avec la session', '-> HTTP ' + rSess.code);
+  } else {
+    verifE(false, 'conditions admin reunies');
+  }
 
   // chemin, methode, entetes, corps, libelle
   const AUTH = [
@@ -329,7 +418,15 @@ function requeteBrute(port, chemin, entetes) {
     ['/preferences', 'POST', hUtilisateur, { apprentissage: '1' }, 'preferences : ecriture'],
     ['/historique', 'GET', hUtilisateur, null, 'historique (session reelle)'],
     ['/stats-perso', 'GET', hUtilisateur, null, 'stats perso (session reelle)'],
-    ['/tous-les-messages', 'GET', hUtilisateur, null, 'messages du demandeur'],
+    // Un ego invente ne resout plus aucune identite : c'est le correctif
+    // d'usurpation (server.js, extraireAuth).
+    [
+      '/tous-les-messages',
+      'GET',
+      { 'X-UID': u.uid, 'X-EGO': 'ego-invente' },
+      null,
+      'ego invente refuse'
+    ],
     ['/connexions', 'GET', hAdmin, null, 'connexions (admin)'],
     ['/admin/users', 'GET', hAdmin, null, 'liste utilisateurs (admin)'],
     ['/admin/data', 'GET', hAdmin, null, 'donnees admin'],
@@ -337,6 +434,9 @@ function requeteBrute(port, chemin, entetes) {
     ['/admin/backup', 'GET', hAdmin, null, 'sauvegarde (admin)'],
     ['/stats', 'GET', hAdmin, null, 'stats (admin)'],
     ['/config-api', 'POST', hAdmin, { api_model: 'modele-test' }, 'config API (admin)'],
+    ['/admin/restore', 'POST', hAdmin, {}, 'restauration refusee : corps vide'],
+    // Le changement de mdp ferme les sessions : il passe en dernier chez
+    // l'admin, avant les controles qui en rouvrent une.
     [
       '/admin/change-mdp',
       'POST',
@@ -344,11 +444,12 @@ function requeteBrute(port, chemin, entetes) {
       { nouveau_mdp: 'nouveaumdp1' },
       'changement de mdp (admin)'
     ],
-    ['/admin/change-mdp', 'POST', hAdmin, { nouveau_mdp: 'court' }, 'mdp admin trop court refuse'],
-    ['/admin/restore', 'POST', hAdmin, {}, 'restauration refusee : corps vide'],
     ['/logout', 'POST', hUtilisateur, {}, 'deconnexion'],
     ['/logout', 'POST', hUtilisateur, {}, 'deconnexion repetee']
   ];
+
+  // Refus ATTENDUS (la route doit fonctionner, pas seulement exister).
+  const AUTH_REFUS = [['/tous-les-messages', 'GET']];
 
   console.log('');
   console.log('  -- acces authentifie --');
@@ -366,9 +467,11 @@ function requeteBrute(port, chemin, entetes) {
           : await poster(chemin, corps, entetes);
       // La route doit s'executer : ni refus d'authentification, ni erreur
       // serveur. Un 400 metier reste acceptable (corps volontairement vide).
-      const executee =
-        r.type.includes('application/json') && r.code !== 401 && r.code !== 403 && r.code !== 500;
-      if (executee) {
+      const attenduRefus = AUTH_REFUS.some(([c]) => c === chemin);
+      const executee = attenduRefus
+        ? r.code === 401 || r.code === 403
+        : r.code !== 401 && r.code !== 403 && r.code !== 500;
+      if (executee && r.type.includes('application/json')) {
         ok++;
         console.log('  [OK ] ' + libelle.padEnd(36) + methode + ' ' + chemin + ' -> ' + r.code);
       } else {
@@ -509,25 +612,49 @@ function requeteBrute(port, chemin, entetes) {
     }
   };
   if (u.ego && adminCompte) {
+    // Le changement de mdp (fin de la liste AUTH) revoque les sessions : la
+    // premiere suffit a prouver la route. On verifie ici que l'ancienne
+    // session est bien morte, puis qu'avec une session neuve un mdp trop
+    // court est refuse SUR LE FOND (400, pas 403).
+    const ancienne = await requete(port, '/stats', 'GET', hAdminSession);
+    verifE(
+      ancienne.code === 401 || ancienne.code === 403,
+      'ancienne session revoquee apres changement de mdp',
+      '-> HTTP ' + ancienne.code
+    );
+    if (await nouvelleSessionAdmin()) {
+      const court = await poster('/admin/change-mdp', { nouveau_mdp: 'court' }, hAdminSession);
+      verifE(court.code === 400, 'mdp admin trop court refuse (400)', '-> HTTP ' + court.code);
+    } else {
+      verifE(false, 'session rouverte apres changement de mdp');
+    }
     const rHorsAdmin = await poster('/admin/supprimer-compte', { uid: u.uid }, hUtilisateur);
     verif(rHorsAdmin.code === 403, 'refusee hors admin (403)', '-> HTTP ' + rHorsAdmin.code);
-    const rCibleAdmin = await poster('/admin/supprimer-compte', { uid: adminCompte.uid }, hAdmin);
+    const rCibleAdmin = await poster(
+      '/admin/supprimer-compte',
+      { uid: adminCompte.uid },
+      hAdminSession
+    );
     verif(
       rCibleAdmin.code === 400,
       'compte admin non supprimable (400)',
       '-> HTTP ' + rCibleAdmin.code
     );
-    const rUidInvalide = await poster('/admin/supprimer-compte', { uid: '../fuyard' }, hAdmin);
+    const rUidInvalide = await poster(
+      '/admin/supprimer-compte',
+      { uid: '../fuyard' },
+      hAdminSession
+    );
     verif(
       rUidInvalide.code === 400,
       'uid hors format refuse (400)',
       '-> HTTP ' + rUidInvalide.code
     );
     const dossierCible = path.join(dataDir, 'users', u.uid);
-    const rSupprime = await poster('/admin/supprimer-compte', { uid: u.uid }, hAdmin);
+    const rSupprime = await poster('/admin/supprimer-compte', { uid: u.uid }, hAdminSession);
     verif(rSupprime.code === 200, 'suppression reussie (200)', '-> HTTP ' + rSupprime.code);
     verif(!fs.existsSync(dossierCible), 'dossier utilisateur efface du disque');
-    const rIntrouvable = await poster('/admin/supprimer-compte', { uid: u.uid }, hAdmin);
+    const rIntrouvable = await poster('/admin/supprimer-compte', { uid: u.uid }, hAdminSession);
     verif(
       rIntrouvable.code === 404,
       'compte deja partie -> introuvable (404)',
@@ -568,8 +695,13 @@ function requeteBrute(port, chemin, entetes) {
   );
   const eph = session(compteEph.corps);
   const hEph = enTete(eph.ego, eph.uid);
+  const hEphSession = { 'X-Session': eph.session || '' };
   if (eph.ego && eph.uid) {
-    const sansConf = await supprimer('/compte', hEph);
+    // Un ego (ou une session) fuite ne suffit pas : la suppression d'un
+    // compte exige la session deja ouverte (ou le mot de passe a /login).
+    const egoSeul = await supprimerAvecCorps('/compte', { confirmation: 'SUPPRIMER' }, hEph);
+    verifS(egoSeul.code === 401, 'ego seul refuse (401)', '-> HTTP ' + egoSeul.code);
+    const sansConf = await supprimer('/compte', hEphSession);
     verifS(sansConf.code === 400, 'sans confirmation refusee (400)', '-> HTTP ' + sansConf.code);
 
     // Une invitation n'a pas de compte : rien a effacer, et la route le dit
@@ -587,15 +719,18 @@ function requeteBrute(port, chemin, entetes) {
     verifS(invite.code === 400, 'invite : rien a supprimer (400)', '-> HTTP ' + invite.code);
 
     // Le compte administrateur ne peut pas disparaitre par cette porte.
-    const admin = await supprimerAvecCorps('/compte', { confirmation: 'SUPPRIMER' }, hAdmin);
+    const admin = await supprimerAvecCorps('/compte', { confirmation: 'SUPPRIMER' }, hAdminSession);
     verifS(admin.code === 403, 'compte admin protege (403)', '-> HTTP ' + admin.code);
 
     const dossierEph = path.join(dataDir, 'users', eph.uid);
-    const rSuppr = await supprimerAvecCorps('/compte', { confirmation: 'SUPPRIMER' }, hEph);
+    const rSuppr = await supprimerAvecCorps('/compte', { confirmation: 'SUPPRIMER' }, hEphSession);
     verifS(rSuppr.code === 200, 'auto-suppression reussie (200)', '-> HTTP ' + rSuppr.code);
     verifS(!fs.existsSync(dossierEph), 'dossier efface du disque');
-    const rDeja = await supprimerAvecCorps('/compte', { confirmation: 'SUPPRIMER' }, hEph);
-    verifS(rDeja.code === 404, 'compte deja parti -> introuvable (404)', '-> HTTP ' + rDeja.code);
+    // Le compte supprime disparait AVEC ses sessions : le meme jeton ne
+    // s'authentifie plus (401), plutot qu'un 404 « compte introuvable » qui
+    // laisserait croire a une identite encore valable.
+    const rDeja = await supprimerAvecCorps('/compte', { confirmation: 'SUPPRIMER' }, hEphSession);
+    verifS(rDeja.code === 401, 'compte deja parti -> 401', '-> HTTP ' + rDeja.code);
   } else {
     verifS(false, 'compte ephemere cree pour le test');
   }
@@ -681,7 +816,7 @@ function requeteBrute(port, chemin, entetes) {
   }
 
   console.log('');
-  const total = CAS.length + (u.ego ? AUTH.length : 1) + extra + extraC + extraP + extraS;
+  const total = CAS.length + (u.ego ? AUTH.length : 1) + extra + extraC + extraP + extraS + extraE;
   console.log(ok + '/' + total + ' controles reussis');
   if (ko.length) {
     console.log('PROBLEMES :');

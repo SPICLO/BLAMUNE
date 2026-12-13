@@ -335,6 +335,9 @@ async function main() {
     // admin (poserEtat, restauration, savoir) en une minute. 5/min est le
     // vrai comportement produit, pas celui d'un script legitime.
     RATE_ADMIN_IP: '1000',
+    // Et pour /login : plusieurs connexions admin (jetons multiples, un par
+    // appareil) tombent dans la meme minute.
+    RATE_LOGIN_IP: '1000',
     // Fenetre de la limite PAR UID sur /savoir (phase 3, P3-5) : 10/min en
     // production. La suite pousse volontairement des faits de test en rafale
     // (< 2 s) sur le meme compte ; sans cette valeur, elle tombe en 429 au
@@ -716,16 +719,49 @@ async function main() {
     // Les seeds passent par /admin/etat (etat differe, phase 3) : le cache en
     // attente du serveur porte EXACTEMENT la date posee, pas une version
     // anterieure reecrite par le message precedent.
-    const loginSeed = await requete(PORT_APP, '/login', 'POST', 'pseudo=admin&mdp=' + MDP_ENCODED);
-    assert(loginSeed.json && loginSeed.json.ok, 'login admin pour /admin/etat');
-    const hAdmin = { 'X-UID': loginSeed.json.uid, 'X-EGO': loginSeed.json.ego };
+    // Le panneau admin exige une PREUVE de possession : la session longue.
+    // C'est le contrat du dashboard (admin/admin.js, sessionHeaders).
+    const loggerSeed = await requete(PORT_APP, '/login', 'POST', 'pseudo=admin&mdp=' + MDP_ENCODED);
+    assert(loggerSeed.json && loggerSeed.json.ok, 'login admin (journal)');
+    const hSeed = { 'X-UID': loggerSeed.json.uid, 'X-Session': loggerSeed.json.session };
+
+    // Usurpation : un X-EGO invente ne doit JAMAIS valider le X-UID fourni
+    // par le client (l'uid d'un compte n'est pas un secret).
+    const egoInvente = await requete(PORT_APP, '/historique', 'GET', null, {
+      'X-UID': loggerSeed.json.uid,
+      'X-EGO': 'ego-invente'
+    });
+    assert.strictEqual(egoInvente.status, 401, 'ego invente refuse: HTTP ' + egoInvente.status);
+    const adminEgoInvente = await requete(PORT_APP, '/admin/savoir', 'GET', null, {
+      'X-UID': loggerSeed.json.uid,
+      'X-EGO': 'ego-invente'
+    });
+    assert.strictEqual(adminEgoInvente.status, 401, 'admin avec ego invente refuse (401)');
+    // Sans session, /admin repond 401 « prouve ton identite », pas 403 : un
+    // ego fuite en logs n'ouvre plus le panneau. On s'appuie sur une session
+    // SECOND AIRE (autre appareil) revoquee : l'ego du compte, encore valable
+    // 24 h, ne rouvre plus rien, et la session de reference reste intacte.
+    const lg2 = await requete(PORT_APP, '/login', 'POST', 'pseudo=admin&mdp=' + MDP_ENCODED);
+    assert(lg2.json && lg2.json.ok, 'second login admin (autre appareil)');
+    const hAdminSansSession = { 'X-UID': lg2.json.uid, 'X-EGO': lg2.json.ego };
+    const vetonSession = { 'X-Session': lg2.json.session };
+    await requete(PORT_APP, '/logout', 'POST', '', vetonSession);
+    const adminEgoSeul = await requete(PORT_APP, '/admin/savoir', 'GET', null, hAdminSansSession);
+    assert.strictEqual(
+      adminEgoSeul.status,
+      401,
+      'admin avec un ego valide mais sans session (401)'
+    );
+    const adminSession = await requete(PORT_APP, '/admin/savoir', 'GET', null, hSeed);
+    assert.strictEqual(adminSession.status, 200, 'admin avec session accepte (200)');
+    ok.push('ego invente: uid non usurpable ; panneau admin exige une session');
 
     // 5bis-a. SESSION PERSISTANTE : l'application installee ne doit pas
     // redemander le mot de passe parce que l'ego de 24 h a expire. Le jeton
     // long rendu par /login suffit seul ; la deconnexion le revoque ; un
     // compte n'a pas besoin de redonner son mot de passe pour en obtenir
     // un (mise a niveau de l'ego) ; une invite n'y a jamais droit.
-    const jetonSession = loginSeed.json.session;
+    const jetonSession = loggerSeed.json.session;
     assert(
       /^v1\.[0-9a-f]{18}\.[0-9a-f]{64}$/.test(jetonSession || ''),
       'session longue attendue a la connexion, recu: ' + String(jetonSession).substring(0, 24)
@@ -750,8 +786,12 @@ async function main() {
     });
     assert.strictEqual(histSessionVide.status, 401, 'session inventee refusee');
     // Mise a niveau : l'ego seul (client d'avant cette version) obtient une
-    // session sans mot de passe.
-    const majSession = await requete(PORT_APP, '/session', 'POST', '', hAdmin);
+    // session sans mot de passe. On envoie l'EGO SEUL : la session rendue par
+    // ce login prime, et la route repondrait alors "deja" sans nouveau jeton.
+    const majSession = await requete(PORT_APP, '/session', 'POST', '', {
+      'X-UID': loggerSeed.json.uid,
+      'X-EGO': loggerSeed.json.ego
+    });
     assert(
       majSession.json && majSession.json.ok && /^v1\./.test(majSession.json.session || ''),
       'mise a niveau ego -> session attendue'
@@ -769,8 +809,15 @@ async function main() {
     );
     ok.push('session persistante (verification, mise a niveau, revocation, invite refusee)');
 
+    // La session revoquee ci-dessus etait celle du JETON loggerSeed (partage
+    // entre /historique et le panneau admin). Les poserEtat qui suivent ont
+    // besoin d'une session admin vivante : on en ouvre une autre appareil.
+    const lgJeton = await requete(PORT_APP, '/login', 'POST', 'pseudo=admin&mdp=' + MDP_ENCODED);
+    assert(lgJeton.json && lgJeton.json.ok, 're-login admin apres revocation du jeton partage');
+    hSeed['X-Session'] = lgJeton.json.session;
+
     const ilYa7 = Date.now() - 7 * 86400000;
-    await poserEtat(PORT_APP, dirUid, hAdmin, {
+    await poserEtat(PORT_APP, dirUid, hSeed, {
       premierContact: ilYa7,
       dernierContact: Date.now() - 3600000
     });
@@ -784,7 +831,7 @@ async function main() {
 
     const ilYa1an = new Date();
     ilYa1an.setFullYear(ilYa1an.getFullYear() - 1);
-    await poserEtat(PORT_APP, dirUid, hAdmin, {
+    await poserEtat(PORT_APP, dirUid, hSeed, {
       premierContact: ilYa1an.getTime(),
       dernierContact: Date.now() - 3600000
     });
@@ -792,7 +839,7 @@ async function main() {
     assert(promptTexte().indexOf('exactement un an') >= 0, "jalon d'un an");
     ok.push('jalon relation (un an)');
 
-    await poserEtat(PORT_APP, dirUid, hAdmin, {
+    await poserEtat(PORT_APP, dirUid, hSeed, {
       premierContact: ilYa1an.getTime(),
       dernierContact: Date.now() - 3600000,
       souvenirs: [{ ts: ilYa1an.getTime(), texte: 'ses examens ou resultats' }]
@@ -802,7 +849,7 @@ async function main() {
     assert(promptTexte().indexOf('ses examens') >= 0, 'sujet du souvenir present');
     ok.push("anniversaire d'un souvenir");
 
-    await poserEtat(PORT_APP, dirUid, hAdmin, {
+    await poserEtat(PORT_APP, dirUid, hSeed, {
       premierContact: Date.now() - 2 * 86400000,
       dernierContact: Date.now() - 26 * 3600000,
       souvenirs: []
@@ -987,6 +1034,7 @@ async function main() {
       'login admin (alertes): ' + lgQuota.texte.substring(0, 120)
     );
     const hQuota = { 'X-UID': lgQuota.json.uid, 'X-EGO': lgQuota.json.ego };
+    if (lgQuota.json.session) hQuota['X-Session'] = lgQuota.json.session;
 
     quotaGeneralRestant = 6;
     const gqP = envoyer('un long message pour tester le quota general sur tous les modeles');
@@ -1079,7 +1127,8 @@ async function main() {
     assert(login.json && login.json.ok, 'login admin: ' + login.texte.substring(0, 120));
     const logs = await requete(PORT_APP, '/admin/logs', 'GET', null, {
       'X-UID': login.json.uid,
-      'X-EGO': login.json.ego
+      'X-EGO': login.json.ego,
+      'X-Session': login.json.session
     });
     assert.strictEqual(logs.status, 200, 'lecture des logs admin');
     assert(Array.isArray(logs.json.lignes), 'logs en tableau');
@@ -1097,8 +1146,8 @@ async function main() {
 
     // 14ter. Sauvegarde complete : telechargement admin (sans la cle API)
     //        puis restauration appliquee immediatement, sans redemarrage.
-    //        (hAdmin est le meme en-tete admin que la section 5bis.)
-    const backup = await requete(PORT_APP, '/admin/backup', 'GET', null, hAdmin);
+    //        (hSeed est le meme en-tete admin que la section 5bis.)
+    const backup = await requete(PORT_APP, '/admin/backup', 'GET', null, hSeed);
     assert.strictEqual(backup.status, 200, 'sauvegarde admin: HTTP ' + backup.status);
     const snap = JSON.parse(backup.texte);
     assert.strictEqual(snap.format, 'blamune-sauvegarde-1', 'format de sauvegarde');
@@ -1121,7 +1170,7 @@ async function main() {
       '/admin/restore',
       'POST',
       JSON.stringify(snap),
-      Object.assign({ 'Content-Type': 'application/json' }, hAdmin)
+      Object.assign({ 'Content-Type': 'application/json' }, hSeed)
     );
     assert.strictEqual(
       restaurer.status,
@@ -1141,7 +1190,7 @@ async function main() {
       '/admin/savoir?recherche=marqueur-restauration',
       'GET',
       null,
-      hAdmin
+      hSeed
     );
     assert.strictEqual(savoirApres.status, 200, 'savoir relu apres restauration');
     assert(
@@ -1158,7 +1207,7 @@ async function main() {
       '/admin/restore',
       'POST',
       JSON.stringify({ format: 'blamune-sauvegarde-1', fichiers: { '../evil.txt': 'x' } }),
-      Object.assign({ 'Content-Type': 'application/json' }, hAdmin)
+      Object.assign({ 'Content-Type': 'application/json' }, hSeed)
     );
     assert.strictEqual(mechante.status, 400, 'chemin hors racine refuse: HTTP ' + mechante.status);
     const fausse = await requete(
@@ -1166,7 +1215,7 @@ async function main() {
       '/admin/restore',
       'POST',
       JSON.stringify({ format: 'autre-chose' }),
-      Object.assign({ 'Content-Type': 'application/json' }, hAdmin)
+      Object.assign({ 'Content-Type': 'application/json' }, hSeed)
     );
     assert.strictEqual(fausse.status, 400, 'format inconnu refuse');
     const restoreInvite = await requete(
@@ -1303,7 +1352,8 @@ async function main() {
       const etatLogin = await requete(portA, '/login', 'POST', 'pseudo=admin&mdp=' + MDP_ENCODED);
       const etatCloud = await requete(portA, '/stats', 'GET', null, {
         'X-UID': etatLogin.json.uid,
-        'X-EGO': etatLogin.json.ego
+        'X-EGO': etatLogin.json.ego,
+        'X-Session': etatLogin.json.session
       });
       assert(
         etatCloud.json && etatCloud.json.sauvegarde && etatCloud.json.sauvegarde.configure === true,
@@ -1347,7 +1397,8 @@ async function main() {
           { 'Content-Type': 'application/json' },
           {
             'X-UID': etatLogin.json.uid,
-            'X-EGO': etatLogin.json.ego
+            'X-EGO': etatLogin.json.ego,
+            'X-Session': etatLogin.json.session
           }
         )
       );
@@ -1414,7 +1465,8 @@ async function main() {
         );
         const statsB = await requete(portB, '/stats', 'GET', null, {
           'X-UID': loginB.json.uid,
-          'X-EGO': loginB.json.ego
+          'X-EGO': loginB.json.ego,
+          'X-Session': loginB.json.session
         });
         const sauveB = statsB.json && statsB.json.sauvegarde;
         assert(
@@ -1568,7 +1620,7 @@ async function main() {
     lignesMem[0] = 'Theo';
     lignesMem[16] = demain.getDate() + ' ' + MOIS[demain.getMonth()];
     fs.writeFileSync(path.join(dirP, 'memoire.txt'), lignesMem.join('\n'), 'utf8');
-    await poserEtat(PORT_APP, dirP, hAdmin, {
+    await poserEtat(PORT_APP, dirP, hSeed, {
       premierContact: Date.now() - 86400000,
       dernierContact: Date.now() - 3600000,
       sessions: 2,
@@ -1610,12 +1662,12 @@ async function main() {
         '/admin/etat',
         'POST',
         JSON.stringify({ uid: uidP, proactif: true }),
-        Object.assign({ 'Content-Type': 'application/json' }, hAdmin)
+        Object.assign({ 'Content-Type': 'application/json' }, hSeed)
       );
     await forcerProactif();
     lignesMem[16] = ''; // plus d'anniversaire proche : l'absence prime
     fs.writeFileSync(path.join(dirP, 'memoire.txt'), lignesMem.join('\n'), 'utf8');
-    await poserEtat(PORT_APP, dirP, hAdmin, {
+    await poserEtat(PORT_APP, dirP, hSeed, {
       premierContact: Date.now() - 10 * 86400000,
       // +1 h de marge : un micro-recul d'horloge (synchro NTP) ne doit pas
       // faire tomber l'ecart sous 4 jours et changer le rendu du message.
@@ -1639,7 +1691,7 @@ async function main() {
       'utf8'
     );
     await forcerProactif();
-    await poserEtat(PORT_APP, dirP, hAdmin, {
+    await poserEtat(PORT_APP, dirP, hSeed, {
       premierContact: Date.now() - 10 * 86400000,
       dernierContact: Date.now() - 3600000,
       sessions: 3,
@@ -1989,8 +2041,14 @@ async function main() {
     );
     // L'admin valide : le fait rejoint le savoir partage et repond aussitot.
     const loginSav = await requete(PORT_APP, '/login', 'POST', 'pseudo=admin&mdp=' + MDP_ENCODED);
-    assert(loginSav.json && loginSav.json.ok, 'login admin pour valider un fait');
-    const hAdminSav = { 'X-UID': loginSav.json.uid, 'X-EGO': loginSav.json.ego };
+    assert(
+      loginSav.json && loginSav.json.ok,
+      'login admin pour valider un fait: HTTP ' +
+        loginSav.status +
+        ' ' +
+        String(loginSav.texte).substring(0, 120)
+    );
+    const hAdminSav = { 'X-UID': loginSav.json.uid, 'X-Session': loginSav.json.session };
     const listAtt = await requete(PORT_APP, '/admin/savoir', 'GET', undefined, hAdminSav);
     assert(
       listAtt.json && (listAtt.json.enAttente || []).some((f) => f.cle === 'okapi de test'),

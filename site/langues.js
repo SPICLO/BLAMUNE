@@ -19,6 +19,14 @@
   var CLE = 'blamune_langue';
 
   var DICT = {
+    // Le francais n'a pas besoin de traduction : la cle EST le texte
+    // francais. Une exception : les cles symboliques (ex. JournalNote),
+    // dont la cle n'est pas une phrase lisible. Elles ont donc leur
+    // entree ici, avec les accents.
+    fr: {
+      JournalNote:
+        "Des nombres seulement : ce que des visiteurs confient au bot reste privé. Ici, on célèbre le volume de ce qu'il apprend, jamais le contenu."
+    },
     en: {
       /* ecran d'authentification */
       'Bienvenue sur BLAMUNE': 'Welcome to BLAMUNE',

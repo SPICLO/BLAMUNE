@@ -1,9 +1,22 @@
 // Dashmin - Admin dashboard
 var API = '';
+// Le panneau s'authentifie par le JETON DE SESSION remis par /login
+// (X-Session), plus par l'ego : un ego fuite dans des logs ne doit pas
+// ouvrir l'administration. sessionHeaders() est la seule source d'en-tetes.
 var adminToken = null;
+var adminUid = null;
 var adminPseudo = null;
 var refreshInterval = null;
 var dashboardInit = false;
+
+function sessionHeaders(extra) {
+  var h = { 'X-Session': adminToken || '' };
+  if (adminUid) h['X-UID'] = adminUid;
+  if (extra) {
+    for (var k in extra) h[k] = extra[k];
+  }
+  return h;
+}
 
 // ---- LOGIN ----
 (function () {
@@ -12,12 +25,14 @@ var dashboardInit = false;
   var storedTime = localStorage.getItem('dashmin_time');
   if (stored && storedTime && Date.now() - parseInt(storedTime) > 86400000) {
     localStorage.removeItem('dashmin_token');
+    localStorage.removeItem('dashmin_uid');
     localStorage.removeItem('dashmin_pseudo');
     localStorage.removeItem('dashmin_time');
     stored = null;
   }
   if (stored && storedPseudo) {
     adminToken = stored;
+    adminUid = localStorage.getItem('dashmin_uid');
     adminPseudo = storedPseudo;
     document.getElementById('loginScreen').classList.add('masquee');
     document.getElementById('dashboard').classList.remove('masquee');
@@ -52,7 +67,7 @@ document.getElementById('loginAdminForm').onsubmit = async function (e) {
     });
     var j = await r.json();
     if (j.ok) {
-      if (j.pseudo !== 'admin') {
+      if (String(j.pseudo || '').toLowerCase() !== 'admin') {
         errEl.textContent = "Ce compte n'est pas admin.";
         errEl.classList.remove('masquee');
         if (btn) {
@@ -61,9 +76,14 @@ document.getElementById('loginAdminForm').onsubmit = async function (e) {
         }
         return;
       }
-      adminToken = j.ego;
+      // Un serveur a jour rend une session ; l'ego n'est qu'une roue de
+      // secours pour un ancien serveur (elle sera refusee, l'utilisateur
+      // relancera sa connexion au prochain rechargement).
+      adminToken = j.session || j.ego;
+      adminUid = j.uid || null;
       adminPseudo = j.pseudo;
       localStorage.setItem('dashmin_token', adminToken);
+      localStorage.setItem('dashmin_uid', adminUid || '');
       localStorage.setItem('dashmin_pseudo', adminPseudo);
       localStorage.setItem('dashmin_time', Date.now().toString());
       document.getElementById('loginScreen').classList.add('masquee');
@@ -95,6 +115,7 @@ function initDashboard() {
     };
     document.getElementById('btnLogout').onclick = function () {
       localStorage.removeItem('dashmin_token');
+      localStorage.removeItem('dashmin_uid');
       localStorage.removeItem('dashmin_pseudo');
       localStorage.removeItem('dashmin_time');
       if (refreshInterval) clearInterval(refreshInterval);
@@ -117,7 +138,7 @@ function initDashboard() {
       try {
         var r = await fetch(API + '/admin/change-mdp', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-EGO': adminToken },
+          headers: sessionHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' }),
           body: 'nouveau_mdp=' + encodeURIComponent(mdp)
         });
         var j = await r.json();
@@ -142,7 +163,7 @@ function initDashboard() {
       msg.style.color = 'var(--texte-doux)';
       msg.textContent = 'Preparation...';
       try {
-        var r = await fetch(API + '/admin/backup', { headers: { 'X-EGO': adminToken } });
+        var r = await fetch(API + '/admin/backup', { headers: sessionHeaders() });
         if (!r.ok) {
           var j = null;
           try {
@@ -191,7 +212,7 @@ function initDashboard() {
         var donnees = JSON.parse(texte);
         var r = await fetch(API + '/admin/restore', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-EGO': adminToken },
+          headers: sessionHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify(donnees)
         });
         var out = null;
@@ -233,7 +254,7 @@ function initDashboard() {
         try {
           var r = await fetch(API + '/admin/savoir/mettre', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-EGO': adminToken },
+            headers: sessionHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({ cle: cle, reponse: reponse })
           });
           var out = null;
@@ -274,7 +295,7 @@ async function traiterProposition(route, cle, ligne) {
   try {
     var r = await fetch(API + route, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-EGO': adminToken },
+      headers: sessionHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ cle: cle })
     });
     if (r.ok) {
@@ -402,7 +423,7 @@ async function supprimerCompte(uid, pseudo, btn) {
   try {
     var r = await fetch(API + '/admin/supprimer-compte', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-EGO': adminToken },
+      headers: sessionHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ uid: uid })
     });
     var j = await r.json().catch(function () {
@@ -435,14 +456,12 @@ async function chargerDonnees() {
   var inscritsMsgEl = document.getElementById('inscritsMessage');
   if (inscritsMsgEl) inscritsMsgEl.style.display = 'none';
   try {
-    var headers = {};
-    if (adminToken) {
-      headers['X-EGO'] = adminToken;
-    }
+    var headers = sessionHeaders();
     var r = await fetch(API + '/admin/data', { headers: headers });
     if (!r.ok) {
       if (r.status === 403 || r.status === 401) {
         localStorage.removeItem('dashmin_token');
+        localStorage.removeItem('dashmin_uid');
         localStorage.removeItem('dashmin_pseudo');
         localStorage.removeItem('dashmin_time');
         if (refreshInterval) clearInterval(refreshInterval);

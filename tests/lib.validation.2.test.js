@@ -40,6 +40,18 @@ test('validerPseudo: rejecte le pseudo admin', () => {
   assert.ok(result.erreurs.some((e) => e.includes('reserve')));
 });
 
+test('validerPseudo: rejecte le pseudo admin personnalise (ADMIN_PSEUDO)', () => {
+  const avant = process.env.ADMIN_PSEUDO;
+  process.env.ADMIN_PSEUDO = 'Patron';
+  try {
+    assert.ok(!validerPseudo('patron').ok);
+    assert.ok(validerPseudo('Visiteur').ok);
+  } finally {
+    if (avant === undefined) delete process.env.ADMIN_PSEUDO;
+    else process.env.ADMIN_PSEUDO = avant;
+  }
+});
+
 test('validerMotDePasse: accepte un mot de passe valide', () => {
   const result = validerMotDePasse('MonMotDePasse123');
   assert.ok(result.ok);

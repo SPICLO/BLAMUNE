@@ -76,6 +76,9 @@ const { egaleTimingSafe } = require('./lib/timing');
 // Sessions persistantes des comptes (jeton long, stocke hache) : voir
 // lib/session.js. Elles remplacent l'ego de 24 h sur l'application installee.
 const sessions = require('./lib/session');
+// Regle du compte administrateur (pseudo et uid fixes) : une seule source,
+// partagee avec lib/routes/admin.js et lib/validation.js.
+const adminRegle = require('./lib/admin_regle');
 // Plafond global des messages /send par heure (toutes IP confondues).
 const plafondGlobal = require('./lib/plafond_global');
 // Cache de reponses du small talk : question simple deja servie = zero
@@ -190,13 +193,14 @@ app.use((req, res, next) => {
     }
   } else if (routeNom === 'login') {
     const ip = getIp(req);
-    if (!checkRateLimit('login:' + ip, securite.limiterRoute('login').ip)) {
+    // RATE_LOGIN_IP : surchargeable (suite de tests, qui connecte plusieurs
+    // appareils du meme admin a la minute). Defaut 10/min, inchange.
+    const plafondLogin =
+      parseInt(process.env.RATE_LOGIN_IP || '', 10) || securite.limiterRoute('login').ip;
+    if (!checkRateLimit('login:' + ip, plafondLogin)) {
       return res.status(429).json({
         ok: false,
-        message:
-          'Trop de tentatives de connexion. Attendez ' +
-          securite.limiterRoute('login').ip +
-          ' req/min.'
+        message: 'Trop de tentatives de connexion. Attendez ' + plafondLogin + ' req/min.'
       });
     }
   } else if (routeNom === 'register') {
@@ -639,6 +643,29 @@ function getIp(req) {
 // d'un dossier tier.
 const FORMAT_UID = /^(inv_[0-9a-f]{24}|u[0-9a-f]{12})$/;
 
+// Protection ciblee, par trajectoire critique (jamais tout le site) :
+//  - /login et DELETE /compte exigent une PREUVE (mot de passe, ou session
+//    deja ouverte, ou jeton d'invite) : autonomes, un client mobile
+//    connecte uniquement par son ego de 24 h reste accepte comme avant ;
+//  - l'ADMIN ne se contente plus d'un ego : un ego fuite en logs (le bot
+//    C++ et les scripts le passent en en-tete) ouvrait tout le panneau. Les
+//    jetons de session (X-Session, haches cote serveur) ou une invite avec
+//    son jeton remis par /invite/jeton prouvent la possession.
+const ROUTES_PREUVE_INVITE = new Set(['/login']);
+const ROUTES_PREUVE_SESSION = new Set(['/compte']);
+
+function exigePreuveAuth(req) {
+  const chemin = String(req.path || '');
+  if (ROUTES_PREUVE_INVITE.has(chemin)) return true;
+  if (req.method === 'DELETE' && ROUTES_PREUVE_SESSION.has(chemin)) return true;
+  // /session (mise a niveau ego -> session) et les routes personnelles
+  // d'invite (/push, /savoir) acceptent l'ego seul : le jeton d'invite les
+  // couvre deja quand il existe, et le controle d'acces de chaque route
+  // reste souverain.
+  if (chemin === '/session' || chemin.startsWith('/push')) return false;
+  return chemin === '/admin' || chemin.startsWith('/admin/') || chemin === '/tous-les-messages';
+}
+
 function extraireAuth(req) {
   // Express 5 rend un TABLEAU pour ?uid=a&uid=b, et un corps JSON peut
   // porter un nombre : String() normalise le tout avant les tests, sinon
@@ -657,10 +684,18 @@ function extraireAuth(req) {
   if (jetonSession) {
     const s = sessions.verifierSession(comptes, jetonSession);
     if (!s) return { uid: '', ego: '', session: false };
-    return { uid: s.compte.uid, ego: s.compte.ego, session: true, sid: s.sid };
+    // L'admin est resolu AVANT tout retour : c'est la seule facon pour qu'un
+    // compte renomme ne conserve pas les droits qu'il avait avec son ego.
+    const j = JSON.parse(JSON.stringify(s.compte));
+    return { uid: s.compte.uid, ego: s.compte.ego, session: true, sid: s.sid, compte: j };
   }
   if (ego) {
     const maintenant = Date.now();
+    let compteEgo = null;
+    // Un ego qui ne correspond a AUCUN compte doit refuser la requete :
+    // sans cela, l'uid fourni par le client etait garde tel quel et un
+    // X-EGO invente suffisait a usurper n'importe quel compte (admin compris).
+    let egoReconnu = false;
     for (const cle of Object.keys(comptes)) {
       // egaleTimingSafe au lieu de === : mesure temporelle impossible.
       if (comptes[cle].ego && egaleTimingSafe(comptes[cle].ego, ego)) {
@@ -669,9 +704,20 @@ function extraireAuth(req) {
           if (age > 24) return { uid: '', ego: '' };
         }
         uid = comptes[cle].uid;
+        egoReconnu = true;
+        compteEgo = comptes[cle];
         break;
       }
     }
+    if (!egoReconnu) return { uid: '', ego: '' };
+    // L'identite ci-dessous est celle d'un compte REGISTRE (pseudo, uid).
+    // Sa seule preuve de possession est un ego de 24 h : elle sert a lire et
+    // ecrire SON dossier, jamais a reprendre un compte (mot de passe), jamais
+    // a administrer (panneau / trente routes /admin). Ces routes exigent une
+    // session longue (X-Session) ou un jeton d'invite.
+    if (exigePreuveAuth(req)) return { uid: '', ego: '', admin: false };
+    const j = JSON.parse(JSON.stringify(compteEgo || {}));
+    return { uid, ego, admin: adminRegle.estAdminCompte(j) };
   }
   // La liste blanche DOIT se trouver ici, avant dossierUser : c'est la
   // seule garde qui interdit un '.' / un separateur dans l'identite. En
@@ -692,6 +738,10 @@ function extraireAuth(req) {
     if (!enregistrement || enregistrement.s) return { uid: '', ego: '' };
     const jeton = req.headers['x-jeton'] || req.body?.jeton || req.query?.jeton || '';
     if (!jeton || !egaleTimingSafe(hashJeton(jeton), enregistrement.h)) return { uid: '', ego: '' };
+    // Une invite peut PROPOSER (elle voit /admin/savoir via le panneau),
+    // jamais administrer : le drapeau est faux, les routes /admin\* le
+    // revalident de toute facon par le registre des comptes.
+    return { uid, ego, invite: true, admin: false };
   }
   return { uid, ego };
 }
