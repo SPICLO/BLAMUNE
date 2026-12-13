@@ -80,5 +80,27 @@
     });
   }
 
+  // Dans la WebView Capacitor, les pages sont des fichiers : les liens
+  // propres /confidentialite n'existent pas, seul /confidentialite.html.
+  // Meme detection que site/natif.js (https://localhost sans port).
+  var natif =
+    window.location.protocol === 'capacitor:' ||
+    (window.location.protocol === 'https:' &&
+      window.location.hostname === 'localhost' &&
+      !window.location.port);
+  if (natif) {
+    var CARTE_LEGALE = {
+      '/confidentialite': '/confidentialite.html',
+      '/conditions': '/conditions.html',
+      '/cookies': '/cookies.html',
+      '/supprimer-compte': '/supprimer-compte.html'
+    };
+    var liensLegaux = document.querySelectorAll('a[href]');
+    for (var j = 0; j < liensLegaux.length; j++) {
+      var cible = CARTE_LEGALE[liensLegaux[j].getAttribute('href')];
+      if (cible) liensLegaux[j].setAttribute('href', cible);
+    }
+  }
+
   appliquer(langueInitiale());
 })();

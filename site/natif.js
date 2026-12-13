@@ -27,6 +27,23 @@
   window.BLAMUNE_NATIF = true;
   window.BLAMUNE_API = API;
 
+  // La WebView sert des FICHIERS (site/ copie par cap sync), pas les routes
+  // Express : /confidentialite n'existe pas, seul /confidentialite.html.
+  // On reecrit les liens legaux au chargement pour que la navigation interne
+  // de l'application ne tombe pas sur une page blanche. Le site web garde
+  // ses URLs propres, la page n'etant reecrite que dans la WebView.
+  var CARTE_LEGALE = {
+    '/confidentialite': '/confidentialite.html',
+    '/conditions': '/conditions.html',
+    '/cookies': '/cookies.html',
+    '/supprimer-compte': '/supprimer-compte.html'
+  };
+  var liens = document.querySelectorAll('a[href]');
+  for (var i = 0; i < liens.length; i++) {
+    var cible = CARTE_LEGALE[liens[i].getAttribute('href')];
+    if (cible) liens[i].setAttribute('href', cible);
+  }
+
   // fetch relatif -> absolu. Les URLs deja absolues (IA de secours
   // text.pollinations.ai) ne sont pas touchees.
   var fetchOriginal = window.fetch ? window.fetch.bind(window) : null;

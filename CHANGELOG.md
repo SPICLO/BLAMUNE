@@ -1,5 +1,36 @@
 # Journal des modifications
 
+## [Non publié] - 2026-11-21 (conformité Play Store)
+
+### Ajout
+
+- **Page publique `/supprimer-compte`** (`site/supprimer-compte.html`,
+  FR/EN) : parcours de suppression depuis l'application, procédure par
+  e-mail sans accès, données effacées et conservées, purge des invités en
+  24 h. Google Play exige cette page en plus de la suppression in-app ;
+  elle est liée depuis la politique de confidentialité, les conditions et
+  les pieds de page.
+- **Signalement d'une réponse générée par l'IA** : bouton « Signaler » à
+  côté de 👍/👎, panneau inline avec motif fermé (dangereux, harcèlement,
+  fausse information, autre). `POST /avis` accepte `avis: 'report'`
+  (`lib/routes/avis.js`), le compteur `avisSignalements` et la file
+  `signalements` sont exposés par `/admin/avis`, et le panneau admin
+  affiche ces lignes en tête avec leur motif.
+
+## [Non publié] - 2026-11-21 (pages légales : cookies)
+
+### Ajout
+
+- **Page publique `/cookies`** (`site/cookies.html`, FR/EN) : inventaire
+  exact du stockage local (clés `blamune_*`, cache du service worker),
+  finalités et durées, notifications push, services tiers et marche à
+  suivre pour effacer les données. Aucun cookie HTTP n'est déposé et aucun
+  traceur tiers n'est utilisé : la page explique pourquoi aucun bandeau de
+  consentement n'est nécessaire. Route propre dans
+  `lib/routes/statique.js`, ajout au cache hors ligne (`sw.js`, v30), au
+  `sitemap.xml` et aux liens des pieds de page (site, confidentialité,
+  conditions). La politique de confidentialité renvoie vers cette page.
+
 ## [Non publié] - 2026-11-17 (budget de contexte et mesure des tokens)
 
 ### Ajout
@@ -676,7 +707,8 @@
     usage unique, lié à l'uid) et `POST /invite/jeton` n'accepte plus que
     le jeton actuel ou ce nonce (nouvel en-tête `X-Invite-Nonce`) ;
   - `lib/purge_invites.js` purge les **dossiers orphelins** (invite sans
-    enregistrement) comme des invitations : 48 h, pas l'éternité.
+    enregistrement) comme des invitations : 24 h (48 h à l'époque), pas
+    l'éternité.
     Le site garde le nonce et l'échange au chargement ; un 401 sans jeton
     efface l'identité locale au lieu d'une app condamnée à un 401 par
     message. Détail et conséquence assumée : `SECURITY.md`, point 3.
@@ -736,11 +768,11 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Ce journal démarre avec la mise à niveau « hygiène du dépôt » ci-dessous ; les
 versions antérieures sont visibles dans `git log`.
 
-## [Non publié] - 2026-11-04 (purge automatique des invites apres 48 h)
+## [Non publié] - 2026-11-04 (purge automatique des invites)
 
 ### Nouveau
 
-- **Les comptes d'invitation vivent 48 h** (décision du propriétaire :
+- **Les comptes d'invitation vivent 24 h** (décision du propriétaire :
   depuis la création, sans report sur activité — un invité qui veut
   rester crée un compte). À l'échéance, une ronde horaire
   (`lib/purge_invites.js`, testée unitairement) supprime : le dossier
@@ -749,9 +781,11 @@ versions antérieures sont visibles dans `git log`.
   l'invite — remplacé par une **pierre tombale** dans `invites.json` :
   sans elle, le uid purgé redevenait réutilisable sans jeton par le
   chemin de migration des vieilles invitations. Réglages :
-  `INVITE_VIE_MS` (48 h) et `PURGE_INVITES_MS` (ronde : 1 h, `0` = off).
+  `INVITE_VIE_MS` (24 h) et `PURGE_INVITES_MS` (ronde : 1 h, `0` = off).
+  Durée ramenée de 48 h à 24 h le 2026-11-10 (commit `61360a9`), sans
+  changement du mécanisme de purge.
 - Variables documentées dans `.env.example` ; spec dans
-  `docs/superpowers/specs/2026-11-04-purge-invites-48h-design.md`.
+  `docs/superpowers/specs/2026-11-04-purge-invites-24h-design.md`.
 
 ## [Non publié] - 2026-11-01 (identite : la perle partout, icone comprise)
 

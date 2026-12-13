@@ -896,9 +896,18 @@ async function chargerDonnees() {
         var baisse = (jAvis.derniers || []).filter(function (a) {
           return a.avis === 'down';
         });
+        var signales = (jAvis.derniers || []).filter(function (a) {
+          return a.avis === 'report';
+        });
         if (avisCountEl)
           avisCountEl.textContent =
-            '(' + baisse.length + ' 👎, ' + (jAvis.enAttente || 0) + ' a traiter)';
+            '(' +
+            signales.length +
+            ' signalement(s), ' +
+            baisse.length +
+            ' 👎, ' +
+            (jAvis.enAttente || 0) +
+            ' 👎 a traiter)';
         var enTete = document.createElement('p');
         enTete.className = 'vide';
         enTete.textContent =
@@ -907,65 +916,74 @@ async function chargerDonnees() {
           '   ·   👎 ' +
           ((jAvis.counters && jAvis.counters.basse) || 0) +
           '   ·   ' +
-          (jAvis.enAttente || 0) +
-          ' 👎 des 7 derniers jours restent a traiter.';
+          (jAvis.signalements || 0) +
+          ' signalement(s) des 7 derniers jours a traiter.';
         avisEl.appendChild(enTete);
-        if (baisse.length === 0) {
+        if (baisse.length === 0 && signales.length === 0) {
           var pVideA = document.createElement('p');
           pVideA.className = 'vide';
-          pVideA.textContent = 'Aucun avis negatif. Bonne nouvelle.';
+          pVideA.textContent = 'Aucun avis negatif ni signalement. Bonne nouvelle.';
           avisEl.appendChild(pVideA);
         }
-        baisse.slice(0, 30).forEach(function (a) {
-          var bloc = document.createElement('div');
-          bloc.style.cssText =
-            'padding:8px;border-bottom:1px solid var(--bordure);font-size:13px;' +
-            (a.traite ? 'opacity:.55;' : '');
-          var quand = document.createElement('span');
-          quand.style.cssText = 'color:var(--texte-doux);font-size:11px;margin-right:8px;';
-          quand.textContent = a.t ? new Date(a.t).toLocaleString('fr-FR') : '-';
-          var q = document.createElement('div');
-          q.style.color = 'var(--texte)';
-          q.textContent = 'Visiteur : ' + (a.msg || '(sans texte)').substring(0, 200);
-          var rp = document.createElement('div');
-          rp.style.cssText = 'color:var(--accent);margin:4px 0;';
-          rp.textContent = 'BLAMUNE : ' + (a.reponse || '').substring(0, 400);
-          var bCorr = document.createElement('button');
-          bCorr.type = 'button';
-          bCorr.textContent = 'Corriger dans le savoir';
-          bCorr.style.cssText =
-            'font-size:11px;margin-right:6px;background:transparent;border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:3px 8px;cursor:pointer;';
-          bCorr.onclick = function () {
-            var tap = document.getElementById('savoirMettreCle');
-            var trep = document.getElementById('savoirMettreReponse');
-            if (tap) tap.value = (a.msg || '').substring(0, 100);
-            if (trep) trep.value = '';
-            if (tap) tap.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            if (trep) trep.focus();
-          };
-          var bIgn = document.createElement('button');
-          bIgn.type = 'button';
-          bIgn.textContent = a.traite ? 'Rouvrir' : 'Ignorer';
-          bIgn.style.cssText =
-            'font-size:11px;background:transparent;border:1px solid var(--bordure);color:var(--texte-doux);border-radius:6px;padding:3px 8px;cursor:pointer;';
-          bIgn.onclick = async function () {
-            bIgn.disabled = true;
-            try {
-              await fetch(API + '/admin/avis/traiter', {
-                method: 'POST',
-                headers: Object.assign({ 'Content-Type': 'application/json' }, headers),
-                body: JSON.stringify({ t: a.t, traite: !a.traite })
-              });
-            } catch (e) {}
-            chargerDonnees();
-          };
-          bloc.appendChild(quand);
-          bloc.appendChild(q);
-          bloc.appendChild(rp);
-          bloc.appendChild(bCorr);
-          bloc.appendChild(bIgn);
-          avisEl.appendChild(bloc);
-        });
+        signales
+          .concat(baisse)
+          .slice(0, 30)
+          .forEach(function (a) {
+            var bloc = document.createElement('div');
+            bloc.style.cssText =
+              'padding:8px;border-bottom:1px solid var(--bordure);font-size:13px;' +
+              (a.traite ? 'opacity:.55;' : '');
+            var quand = document.createElement('span');
+            quand.style.cssText = 'color:var(--texte-doux);font-size:11px;margin-right:8px;';
+            quand.textContent = a.t ? new Date(a.t).toLocaleString('fr-FR') : '-';
+            var q = document.createElement('div');
+            q.style.color = 'var(--texte)';
+            q.textContent = 'Visiteur : ' + (a.msg || '(sans texte)').substring(0, 200);
+            var rp = document.createElement('div');
+            rp.style.cssText = 'color:var(--accent);margin:4px 0;';
+            rp.textContent = 'BLAMUNE : ' + (a.reponse || '').substring(0, 400);
+            var bCorr = document.createElement('button');
+            bCorr.type = 'button';
+            bCorr.textContent = 'Corriger dans le savoir';
+            bCorr.style.cssText =
+              'font-size:11px;margin-right:6px;background:transparent;border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:3px 8px;cursor:pointer;';
+            bCorr.onclick = function () {
+              var tap = document.getElementById('savoirMettreCle');
+              var trep = document.getElementById('savoirMettreReponse');
+              if (tap) tap.value = (a.msg || '').substring(0, 100);
+              if (trep) trep.value = '';
+              if (tap) tap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              if (trep) trep.focus();
+            };
+            var bIgn = document.createElement('button');
+            bIgn.type = 'button';
+            bIgn.textContent = a.traite ? 'Rouvrir' : 'Ignorer';
+            bIgn.style.cssText =
+              'font-size:11px;background:transparent;border:1px solid var(--bordure);color:var(--texte-doux);border-radius:6px;padding:3px 8px;cursor:pointer;';
+            bIgn.onclick = async function () {
+              bIgn.disabled = true;
+              try {
+                await fetch(API + '/admin/avis/traiter', {
+                  method: 'POST',
+                  headers: Object.assign({ 'Content-Type': 'application/json' }, headers),
+                  body: JSON.stringify({ t: a.t, traite: !a.traite })
+                });
+              } catch (e) {}
+              chargerDonnees();
+            };
+            bloc.appendChild(quand);
+            if (a.avis === 'report') {
+              var motif = document.createElement('div');
+              motif.style.cssText = 'color:var(--danger);font-weight:600;margin:2px 0;';
+              motif.textContent = 'Signalement : ' + (a.motif || 'autre');
+              bloc.appendChild(motif);
+            }
+            bloc.appendChild(q);
+            bloc.appendChild(rp);
+            if (a.avis !== 'report') bloc.appendChild(bCorr);
+            bloc.appendChild(bIgn);
+            avisEl.appendChild(bloc);
+          });
       }
     } catch (eAvis) {
       /* section cosmetique : jamais bloquante pour le reste du panneau */

@@ -154,6 +154,8 @@ function requeteBrute(port, chemin, entetes) {
     ['/', 'GET', 'html', 'accueil du site'],
     ['/confidentialite', 'GET', 'html', 'politique de confidentialite (URL propre)'],
     ['/conditions', 'GET', 'html', 'conditions d utilisation (URL propre)'],
+    ['/cookies', 'GET', 'html', 'politique cookies (URL propre)'],
+    ['/supprimer-compte', 'GET', 'html', 'suppression de compte (URL publique)'],
     ['/app.js', 'GET', 'js', 'asset du site'],
     ['/manifest.json', 'GET', 'manifest', 'manifeste PWA (type installabilite)'],
     ['/nexiste_pas', 'GET', '404', 'catcher : page inconnue'],
@@ -263,7 +265,8 @@ function requeteBrute(port, chemin, entetes) {
     });
   }
 
-  const enTete = (ego, uid) => ({ 'X-EGO': ego || '', 'X-UID': uid || '' });  const session = (corps) => {
+  const enTete = (ego, uid) => ({ 'X-EGO': ego || '', 'X-UID': uid || '' });
+  const session = (corps) => {
     try {
       const d = JSON.parse(corps);
       return { ego: d.ego, uid: d.uid };

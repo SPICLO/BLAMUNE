@@ -1,5 +1,5 @@
 /* =====================================================================
-   BLAMUNE - pages legales (confidentialite, conditions)
+   BLAMUNE - pages legales (confidentialite, conditions, cookies)
    ---------------------------------------------------------------------
    Feuille autonome : ces pages doivent rester lisibles meme si le reste
    du site change. Memes couleurs que style.css, mais aucune dependance.
@@ -246,6 +246,52 @@ button:focus-visible {
   border-left-color: var(--danger);
 }
 
+.legal-table {
+  margin: 1.1rem 0 1.5rem;
+  overflow-x: auto;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: var(--surface);
+}
+
+.legal-table:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.legal-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.legal-table th,
+.legal-table td {
+  padding: 0.65rem 0.8rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.legal-table th {
+  color: var(--texte);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.legal-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.legal-table code {
+  padding: 0.08rem 0.3rem;
+  border-radius: 5px;
+  background: var(--fond-2);
+  color: var(--texte);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+
 .legal-sommaire {
   margin: 1.2rem 0 0;
   padding: 1rem 1.2rem;
@@ -311,6 +357,15 @@ button:focus-visible {
 
   .legal-page {
     padding-bottom: 2rem;
+  }
+
+  .legal-table table {
+    font-size: 0.86rem;
+  }
+
+  .legal-table th,
+  .legal-table td {
+    padding: 0.55rem 0.6rem;
   }
 }
 

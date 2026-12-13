@@ -248,6 +248,28 @@ test('cache reponses : hit sans modele, non-cacheables exclus, reponse nommee ja
   // Trop courte ou vide : pas de retention.
   assert.strictEqual(cache.retenir(k1, 'ok'), false, 'trop courte : pas de cache');
   assert.strictEqual(cache.retenir(k1, ''), false, 'vide : pas de cache');
+  // Reponse coupee en plein phrase : jamais mise en cache (vecu :
+  // "Je suis BLAMUNE," resservi 45 min).
+  assert.strictEqual(
+    cache.retenir(k1, 'Je suis BLAMUNE, un ami curieux'),
+    false,
+    'coupee sur une virgule : pas de cache'
+  );
+  assert.strictEqual(
+    cache.retenir(k1, 'Je suis BLAMUNE'),
+    false,
+    'courte sans point final : pas de cache'
+  );
+  assert.strictEqual(
+    cache.retenir(k1, 'Il a dit « bonjour et puis rien'),
+    false,
+    'guillemet non referme : pas de cache'
+  );
+  assert.strictEqual(
+    cache.retenir(k1, 'Une phrase longue mais sans point final qui reste neanmoins tout a fait lisible'),
+    true,
+    'texte long sans point final : style, pas coupure'
+  );
   cache.reinitialiser();
   assert.strictEqual(cache.etat().entrees, 0, 'zero apres remise a zero');
 });

@@ -23,28 +23,28 @@ utilisateurs, déni de service par requête.
 
 ## Ce qui protège l'application
 
-| Mesure                                                                | Où                                                                 |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Mots de passe en scrypt + sel aléatoire                               | `hashMdpScrypt`, migration automatique des anciens hachages sha256 |
-| **Aucun mot de passe dans le dépôt**                                  | `ADMIN_MDP`, sinon génération aléatoire                            |
-| Verrouillage après 5 échecs de connexion (15 min)                     | route `/login`                                                     |
-| Jeton secret par invite (256 bits, stocké **haché**)                  | `lib/routes/compte.js`                                             |
-| Session persistante des comptes (180 j, jeton 256 bits **haché**, révocable par appareil) | `lib/session.js`, `extraireAuth` |
-| Un uid d'invite seul ne suffit **jamais** : le jeton est exigé        | `extraireAuth`                                                     |
-| Re-inscription d'une invite : nonce de /invite (10 min, usage unique) | `lib/routes/compte.js`, `POST /invite/jeton`                       |
-| Limititation de débit par IP, par clé et par utilisateur              | `lib/rate_limit.js`                                                |
-| Rate limiting **par route dédiée** (send, login, register, admin…)    | `lib/securite.js` (`LIMITES_ROUTES`) + middleware `server.js`      |
-| Rôle admin par `ADMIN_PSEUDO` / `ADMIN_UID`                           | `isAdminUid`                                                       |
-| En-têtes CSP, X-Frame-Options, HSTS, Referrer-Policy, Permissions     | `lib/securite.js` (`appliquerEnTetesSecurite`) + middleware        |
-| Extensions sensibles non servies + garde anti-traversée               | `lib/routes/statique.js` + middleware global `server.js`           |
-| Fichiers de configuration servis en 404                               | `lib/securite.js` (`BLOCKED_NAMES`) + middleware global            |
-| Validation stricte des corps JSON (champs autorisés, tailles max)     | `lib/validation.js` (`validerSend`, `validerPseudo`, etc.)         |
-| Validation stricte des UID (liste blanche, anti-traversée)            | `lib/securite.js` (`uidValide`, `RE_UID_COMPTE`, `RE_UID_INVITE`)  |
-| Middleware d'erreur global (pas de crash silencieux)                  | `server.js` (après toutes les routes)                              |
-| Mutations protégées par validation d'origine                          | `server.js`, section ORIGINE (`POST/PUT/PATCH/DELETE`)             |
-| Conteneurs Docker sans privilège root                                 | `Dockerfile` (`USER node`), `Dockerfile.bot` (`USER 10001`)        |
-| Secrets hors dépôt et hors image                                      | `.gitignore`, `.dockerignore`, `local/.env.securise`               |
-| SSRF : redirections revalidées à chaque saut                          | `lib/recherche_web.js` (`telecharger`)                             |
+| Mesure                                                                                    | Où                                                                 |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Mots de passe en scrypt + sel aléatoire                                                   | `hashMdpScrypt`, migration automatique des anciens hachages sha256 |
+| **Aucun mot de passe dans le dépôt**                                                      | `ADMIN_MDP`, sinon génération aléatoire                            |
+| Verrouillage après 5 échecs de connexion (15 min)                                         | route `/login`                                                     |
+| Jeton secret par invite (256 bits, stocké **haché**)                                      | `lib/routes/compte.js`                                             |
+| Session persistante des comptes (180 j, jeton 256 bits **haché**, révocable par appareil) | `lib/session.js`, `extraireAuth`                                   |
+| Un uid d'invite seul ne suffit **jamais** : le jeton est exigé                            | `extraireAuth`                                                     |
+| Re-inscription d'une invite : nonce de /invite (10 min, usage unique)                     | `lib/routes/compte.js`, `POST /invite/jeton`                       |
+| Limititation de débit par IP, par clé et par utilisateur                                  | `lib/rate_limit.js`                                                |
+| Rate limiting **par route dédiée** (send, login, register, admin…)                        | `lib/securite.js` (`LIMITES_ROUTES`) + middleware `server.js`      |
+| Rôle admin par `ADMIN_PSEUDO` / `ADMIN_UID`                                               | `isAdminUid`                                                       |
+| En-têtes CSP, X-Frame-Options, HSTS, Referrer-Policy, Permissions                         | `lib/securite.js` (`appliquerEnTetesSecurite`) + middleware        |
+| Extensions sensibles non servies + garde anti-traversée                                   | `lib/routes/statique.js` + middleware global `server.js`           |
+| Fichiers de configuration servis en 404                                                   | `lib/securite.js` (`BLOCKED_NAMES`) + middleware global            |
+| Validation stricte des corps JSON (champs autorisés, tailles max)                         | `lib/validation.js` (`validerSend`, `validerPseudo`, etc.)         |
+| Validation stricte des UID (liste blanche, anti-traversée)                                | `lib/securite.js` (`uidValide`, `RE_UID_COMPTE`, `RE_UID_INVITE`)  |
+| Middleware d'erreur global (pas de crash silencieux)                                      | `server.js` (après toutes les routes)                              |
+| Mutations protégées par validation d'origine                                              | `server.js`, section ORIGINE (`POST/PUT/PATCH/DELETE`)             |
+| Conteneurs Docker sans privilège root                                                     | `Dockerfile` (`USER node`), `Dockerfile.bot` (`USER 10001`)        |
+| Secrets hors dépôt et hors image                                                          | `.gitignore`, `.dockerignore`, `local/.env.securise`               |
+| SSRF : redirections revalidées à chaque saut                                              | `lib/recherche_web.js` (`telecharger`)                             |
 
 ## Nouveautés de sécurité (2026-11-09)
 
@@ -206,7 +206,7 @@ Le correctif, appliqué sur trois étages :
    plus qu'une preuve : le jeton actuel, ou ce nonce. Un uid deviné, ou
    repris par un autre, n'en a pas.
 3. **La purge traite les dossiers orphelins** (invite sans enregistrement)
-   comme des invitations : ils meurent à 48 h au lieu de s'accumuler.
+   comme des invitations : ils meurent à 24 h au lieu de s'accumuler.
 
 Le site (`site/app.js`) conserve le nonce et l'échange contre un jeton au
 chargement ; un refus 401 sans jeton efface l'identité locale plutôt que

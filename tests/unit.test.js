@@ -132,12 +132,24 @@ test("interface : l'inscription s'affiche via .cache, jamais par style.display",
   assert.ok(bloc.includes("depuis.classList.contains('cache')"), 'etat de depart lu par classe');
   assert.ok(bloc.includes("depuis.classList.add('cache')"), 'forme sortante masquee par classe');
   assert.ok(bloc.includes("cible.classList.remove('cache')"), 'forme entrante affichee par classe');
-  assert.ok(!bloc.includes('depuis.style.display'), 'style.display ne bat pas un .cache !important');
+  assert.ok(
+    !bloc.includes('depuis.style.display'),
+    'style.display ne bat pas un .cache !important'
+  );
   assert.ok(!bloc.includes('cible.style.display'), 'style.display ne bat pas un .cache !important');
 
-  const auth = app.slice(app.indexOf('function afficherAuth'), app.indexOf('async function authRegister'));
-  assert.ok(auth.includes("reg.classList.add('cache')"), 'inscription masquee par classe au retour');
-  assert.ok(auth.includes("login.classList.remove('cache')"), 'connexion affichee par classe au retour');
+  const auth = app.slice(
+    app.indexOf('function afficherAuth'),
+    app.indexOf('async function authRegister')
+  );
+  assert.ok(
+    auth.includes("reg.classList.add('cache')"),
+    'inscription masquee par classe au retour'
+  );
+  assert.ok(
+    auth.includes("login.classList.remove('cache')"),
+    'connexion affichee par classe au retour'
+  );
 });
 
 test('langue : le selecteur reste disponible une fois connecte', () => {
@@ -228,7 +240,10 @@ test("installation : l'entree existe AVANT la connexion", () => {
   );
 
   const ouverture = html.slice(html.lastIndexOf('<button', cta), html.indexOf('>', cta) + 1);
-  assert.ok(!ouverture.includes('data-i18n='), 'le bouton ne doit pas porter data-i18n (il effacerait l icone)');
+  assert.ok(
+    !ouverture.includes('data-i18n='),
+    'le bouton ne doit pas porter data-i18n (il effacerait l icone)'
+  );
   const bouton = html.slice(cta, html.indexOf('</button>', cta));
   assert.ok(bouton.includes('<svg'), 'icone du bouton absente');
   assert.ok(
@@ -257,7 +272,10 @@ test('installation : Android sans prompt propose Ouvrir dans Chrome', () => {
   assert.ok(app.includes("'intent://'"), 'lien intent absent');
   assert.ok(app.includes('package=com.android.chrome'), 'paquet Chrome absent');
   assert.ok(app.includes('^android-app:\\/\\/'), 'Chrome Custom Tabs non detectees');
-  assert.ok(app.includes("getElementById('btnOuvrirChrome')"), 'bouton Ouvrir dans Chrome non branche');
+  assert.ok(
+    app.includes("getElementById('btnOuvrirChrome')"),
+    'bouton Ouvrir dans Chrome non branche'
+  );
 });
 
 test('installation : un refus est memorise 7 jours', () => {
@@ -281,7 +299,10 @@ test('installation : un refus est memorise 7 jours', () => {
 test("installation : la boite d'aide est accessible au clavier", () => {
   const html = lire('site/index.html');
   const app = lire('site/app.js');
-  assert.ok(/id="aideInstallation"[\s\S]{0,220}aria-modal="true"/.test(html), 'aria-modal manquant');
+  assert.ok(
+    /id="aideInstallation"[\s\S]{0,220}aria-modal="true"/.test(html),
+    'aria-modal manquant'
+  );
   assert.ok(html.includes('aria-describedby="aideInstallationTexte"'), 'description non reliee');
   assert.ok(html.includes('id="btnFermerAideInstallationX"'), 'bouton fermer visible absent');
   assert.ok(app.includes("e.key === 'Escape'"), 'fermeture par Echap absente');
@@ -336,7 +357,7 @@ test('session persistante : client, serveur et secours hors ligne branches', () 
   );
 });
 
-test("auth : les deux formulaires tiennent sans ascenseur", () => {
+test('auth : les deux formulaires tiennent sans ascenseur', () => {
   // Mesure du 2026-11-14 : la carte d'inscription faisait 799 px de haut
   // sur un telephone et 781 px sur une fenetre courte — l'ascenseur
   // apparaissait avant meme les boutons du bas.
@@ -484,9 +505,9 @@ test('profil complet : les 15 champs visibles sont proposes, les prives restent 
   // Chaque champ du panneau doit exister cote serveur (sinon « Champ inconnu »).
   const serveur = lire('lib/memoire.js').match(/const CHAMPS_MEMOIRE = \[([\s\S]*?)\];/);
   assert.ok(serveur, 'CHAMPS_MEMOIRE introuvable');
-  const clesServeur = [
-    ...serveur[1].replace(/\/\/[^\n]*/g, '').matchAll(/'([^']+)'/g)
-  ].map((m) => m[1]);
+  const clesServeur = [...serveur[1].replace(/\/\/[^\n]*/g, '').matchAll(/'([^']+)'/g)].map(
+    (m) => m[1]
+  );
   const inconnus = cles.filter((c) => !clesServeur.includes(c));
   assert.deepStrictEqual(inconnus, [], 'champs refuses par le serveur : ' + inconnus.join(', '));
 });
@@ -498,11 +519,17 @@ test("profil : l'oubli d'un seul champ est cable du client au disque", () => {
     app.includes("'/profil/' + encodeURIComponent(cle)"),
     'le client doit appeler /profil/:champ'
   );
-  assert.ok(app.includes('oublierChampProfil(cle, etiquette)'), 'la croix de ligne n appelle pas l oubli');
+  assert.ok(
+    app.includes('oublierChampProfil(cle, etiquette)'),
+    'la croix de ligne n appelle pas l oubli'
+  );
   assert.ok(app.includes("classList.toggle('actif'"), 'etat visuel des options absent');
 
   const consultation = lire('lib/routes/consultation.js');
-  assert.ok(consultation.includes("app.delete('/profil/:champ'"), 'route DELETE /profil/:champ absente');
+  assert.ok(
+    consultation.includes("app.delete('/profil/:champ'"),
+    'route DELETE /profil/:champ absente'
+  );
   // Les champs internes doivent etre refuses en 400, pas effaces.
   assert.ok(
     /prives\s*=\s*\{\s*humeur:\s*1,\s*humeurUser:\s*1,\s*promesses:\s*1\s*\}/.test(consultation),
@@ -668,7 +695,7 @@ test('cache du service worker : la version suit les fichiers du site', () => {
   const sw = lire('site/sw.js');
   assert.ok(/const CACHE = 'blamune-v\d+';/.test(sw), 'nom de cache introuvable');
   assert.ok(
-    sw.includes("'blamune-v29'"),
+    sw.includes("'blamune-v32'"),
     'le cache doit etre bumpe quand style.css, app.js et index.html changent'
   );
 });

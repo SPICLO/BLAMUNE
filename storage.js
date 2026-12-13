@@ -29,8 +29,7 @@ const CF_KV_ACCOUNT_ID = (process.env.CF_KV_ACCOUNT_ID || '').trim();
 const CF_KV_NAMESPACE_ID = (process.env.CF_KV_NAMESPACE_ID || '').trim();
 const CF_KV_API_TOKEN = (process.env.CF_KV_API_TOKEN || '').trim();
 // Surchargeable pour les tests (faux serveur KV local).
-const CF_KV_API_URL =
-  process.env.CF_KV_API_URL || 'https://api.cloudflare.com/client/v4';
+const CF_KV_API_URL = process.env.CF_KV_API_URL || 'https://api.cloudflare.com/client/v4';
 // Une seule cle valeur porte l'objet data ENTIER (comptes + historiques
 // + memoires + snapshot). Le plafond de 25 Mo par valeur donne des annees
 // de marge ; l'API KV n'accepte pas une valeur vide, d'ou le marqueur
@@ -145,19 +144,20 @@ function kvRequete(methode, corps) {
         let detail = raw;
         try {
           const j = JSON.parse(raw);
-          detail = (j.errors && j.errors.length
-            ? j.errors
-                .map((e) =>
-                  e && typeof e === 'object'
-                    ? (e.message ? e.message + ' (code ' + e.code + ')' : JSON.stringify(e))
-                    : String(e)
-                )
-                .join('; ')
-            : raw) || raw;
+          detail =
+            (j.errors && j.errors.length
+              ? j.errors
+                  .map((e) =>
+                    e && typeof e === 'object'
+                      ? e.message
+                        ? e.message + ' (code ' + e.code + ')'
+                        : JSON.stringify(e)
+                      : String(e)
+                  )
+                  .join('; ')
+              : raw) || raw;
         } catch (e) {}
-        reject(
-          new Error(`${methode} KV -> HTTP ${res.statusCode}: ${detail.substring(0, 160)}`)
-        );
+        reject(new Error(`${methode} KV -> HTTP ${res.statusCode}: ${detail.substring(0, 160)}`));
       });
     });
     req.on('error', reject);

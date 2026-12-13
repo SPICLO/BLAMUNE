@@ -1,5 +1,5 @@
 // BLAMUNE Service Worker - offline cache + notifications push
-const CACHE = 'blamune-v29';
+const CACHE = 'blamune-v32';
 const ASSETS = [
   '/',
   '/index.html',
@@ -12,6 +12,8 @@ const ASSETS = [
   '/journal.js',
   '/confidentialite',
   '/conditions',
+  '/cookies',
+  '/supprimer-compte',
   '/legal.css',
   '/legal.js',
   '/manifest.json',

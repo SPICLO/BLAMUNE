@@ -670,6 +670,7 @@ input:focus-visible {
    les deux deviennent non cliquables (une bulle = un vote). */
 .avis {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 4px;
   margin-top: 2px;
   padding: 0 4px;
@@ -697,7 +698,7 @@ input:focus-visible {
 .btn-avis:hover {
   background: var(--surface);
 }
-.avis.vote .btn-avis {
+.avis.vote .btn-avis:not(.btn-signaler) {
   opacity: 0.2;
   cursor: default;
   pointer-events: none;
@@ -707,6 +708,66 @@ input:focus-visible {
   opacity: 0.95;
   filter: none;
   cursor: default;
+}
+
+/* Signalement d'une reponse IA : un troisieme bouton, puis un panneau
+   inline (motif ferme + Envoyer/Annuler). Il reste actif apres un vote :
+   voter 👎 et signaler sont deux gestes independants. */
+.btn-avis.btn-signaler {
+  font-size: 0.75rem;
+  opacity: 0.45;
+  filter: none;
+  padding: 2px 6px;
+}
+.avis.signale .btn-signaler {
+  opacity: 0.2;
+  cursor: default;
+  pointer-events: none;
+}
+.avis-signalement {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 6px 0 2px;
+}
+.avis-signalement-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--texte-doux);
+}
+.avis-signalement-motif {
+  font-size: 0.75rem;
+  padding: 2px 4px;
+  border-radius: 6px;
+  border: 1px solid var(--bordure);
+  background: var(--fond-2);
+  color: var(--texte);
+}
+.btn-avis-action {
+  font-size: 0.75rem;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+}
+.btn-avis-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.btn-avis-annuler {
+  border-color: var(--bordure);
+  color: var(--texte-doux);
+}
+.avis-signalement-etat {
+  font-size: 0.75rem;
+  color: var(--texte-doux);
 }
 
 /* Message systeme (separateur) */

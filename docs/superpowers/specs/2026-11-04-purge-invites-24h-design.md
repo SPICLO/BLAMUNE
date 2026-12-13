@@ -1,8 +1,13 @@
-# Purge automatique des invites apres 48 h — design
+# Purge automatique des invites apres 24 h — design
 
 Date : 2026-11-04. Decision du proprietaire (conversation du 2026-11-04) :
-la duree de 48 h court **depuis la creation de l'invitation**, sans
-report sur activite — « il n'a qu'a creer un compte » s'il veut rester.
+la duree court **depuis la creation de l'invitation**, sans report sur
+activite — « il n'a qu'a creer un compte » s'il veut rester.
+
+Revision du 2026-11-10 (commit `61360a9`) : la duree de vie est ramenee
+de 48 h a **24 h** (defaut du code et `.env.example`), pour limiter le
+stockage laisse par les visiteurs d'un jour. Le mecanisme de purge est
+inchange.
 
 ## Intent
 
@@ -14,7 +19,7 @@ l'instance paye un stockage qui ne sert a plus personne.
 ## Regle
 
 Une invite est supprimee quand son **plus ancien artefact** date de plus
-de `INVITE_VIE_MS` (defaut 48 h) :
+de `INVITE_VIE_MS` (defaut 24 h) :
 
 - si un jeton existe dans `invites.json` : le champ `c` (creation du
   jeton = creation de l'invitation) ;
@@ -57,7 +62,7 @@ fois 60 s apres le boot.
 
 ## Variables
 
-- `INVITE_VIE_MS` — duree de vie d'une invitation (defaut 172800000) ;
+- `INVITE_VIE_MS` — duree de vie d'une invitation (defaut 86400000 = 24 h) ;
 - `PURGE_INVITES_MS` — intervalle de la ronde (defaut 3600000, 0 = desactive).
 
 ## Reste a l'implementateur

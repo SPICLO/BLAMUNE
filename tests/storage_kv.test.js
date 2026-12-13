@@ -30,7 +30,16 @@ function chargerStorage(env) {
   }
   delete require.cache[require.resolve('../storage.js')];
   const storage = require('../storage.js');
-  return { storage, restaurer: () => { for (const k of Object.keys(precedent)) { if (precedent[k] === undefined) delete process.env[k]; else process.env[k] = precedent[k]; } delete require.cache[require.resolve('../storage.js')]; } };
+  return {
+    storage,
+    restaurer: () => {
+      for (const k of Object.keys(precedent)) {
+        if (precedent[k] === undefined) delete process.env[k];
+        else process.env[k] = precedent[k];
+      }
+      delete require.cache[require.resolve('../storage.js')];
+    }
+  };
 }
 
 // Faux Cloudflare : memorise la valeur PUT, la rend en GET.

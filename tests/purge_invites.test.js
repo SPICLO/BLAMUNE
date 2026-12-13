@@ -14,7 +14,7 @@ const os = require('os');
 const path = require('path');
 const { creerPurgeInvites } = require('../lib/purge_invites');
 
-const VIE = 48 * 3600000; // 48 h, defaut de production (86400000 = un JOUR)
+const VIE = 24 * 3600000; // 24 h, defaut de production (86400000 ms)
 const VIEUX_JETON = Date.now() - 3 * 86400000; // il y a 3 jours
 const FRAIS_JETON = Date.now() - 3600000; // il y a 1 h
 
@@ -86,9 +86,9 @@ test("jeton vieux sans dossier : purge meme si l'invite n'a jamais discute", () 
   assert.ok(f.tombstones.length === 1);
 });
 
-// Decision du proprietaire : 48 h comptent depuis la CREATION (jeton c),
-// l'activite ne reporte rien. Un dossier tout frais ne protege pas.
-test('jeton vieux, dossier frais : purge (48h depuis la creation, sans report)', () => {
+// Decision du proprietaire : la duree (24 h) compte depuis la CREATION
+// (jeton c), l'activite ne reporte rien. Un dossier tout frais ne protege pas.
+test('jeton vieux, dossier frais : purge (24 h depuis la creation, sans report)', () => {
   const f = fabrique({ jetons: { [VIEILLE]: { h: 'x', c: VIEUX_JETON } } });
   f.dossier(VIEILLE); // mtime = maintenant : « encore en conversation »
   assert.deepStrictEqual(f.purge.ronde(), [VIEILLE]);
@@ -124,8 +124,8 @@ test('deux candidates : purgent ensemble, un seul message de synthese', () => {
 
 // Correctif A : la chasse des 30 jours de /invite peut oublier un jeton
 // encore valide ; le dossier reste, or plus aucun repli ne le reprend.
-// La purge le traite comme son invitation (elle meurt a 48 h).
-test('dossier orphelin (jeton oublie, aucun enregistrement) : purge a 48 h', () => {
+// La purge le traite comme son invitation (elle meurt a 24 h).
+test('dossier orphelin (jeton oublie, aucun enregistrement) : purge a 24 h', () => {
   const f = fabrique();
   const orphelin = 'inv_' + 'e'.repeat(24);
   f.vieux(orphelin, 3);
@@ -134,10 +134,10 @@ test('dossier orphelin (jeton oublie, aucun enregistrement) : purge a 48 h', () 
   assert.deepStrictEqual(f.tombstones, [orphelin], 'pierre tombale posee');
 });
 
-test('dossier orphelin FRAIS (moins de 48 h) : epargne, la re-inscription reste possible', () => {
+test('dossier orphelin FRAIS (moins de 24 h) : epargne, la re-inscription reste possible', () => {
   const f = fabrique();
   const orphelin = 'inv_' + 'd'.repeat(24);
-  f.vieux(orphelin, 1);
+  f.vieux(orphelin, 0.5);
   assert.deepStrictEqual(f.purge.ronde(), []);
   assert.ok(fs.existsSync(path.join(f.usersDir, orphelin)));
 });

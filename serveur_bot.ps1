@@ -16,6 +16,14 @@
 param([switch]$SansNavigateur)
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+# L'encodage d'ENTREE de la console pilote aussi le flux stdin des
+# processus lances par System.Diagnostics.Process (Process.StandardInput).
+# Quand il est en UTF-8 AVEC BOM, .NET ecrit EF BB BF avant la premiere
+# ligne envoyee : bot.exe recoit alors un "^?" devant "2", std::cin >> mode
+# echoue et le programme bascule en mode 1 sans le dire. Consequence : le
+# serveur attendait 30 s le prompt du mode 2, puis pilotait le bot dans le
+# mauvais mode. On impose un UTF-8 SANS BOM.
+try { [Console]::InputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
 Add-Type -AssemblyName System.Web
 
 Add-Type -TypeDefinition @'
@@ -93,6 +101,13 @@ $script:utf8Dec = [System.Text.Encoding]::UTF8.GetDecoder()
 $script:etat = "demarrage"
 $script:mode = $Mode
 $script:modeParUser = @{}  # Per-user mode: uid -> "1" or "2"
+# Chaque mode a sa propre disponibilite. L'absence d'Ollama ne doit pas
+# condamner le mode BLAMUNE (bot.exe + serveur distant), qui ne demande
+# aucune installation locale. Avant ce correctif, EGO en echec mettait
+# l'etat global en "erreur" et TOUS les messages etaient refuses, y
+# compris en mode 2.
+$script:pretEgo = $false
+$script:pretBot = $false
 
 # --- Stats ---
 $script:stats = @{
@@ -126,6 +141,13 @@ function Log([string]$t) {
     Write-Host ("[" + (Get-Date -Format HH:mm:ss) + "] " + $t)
 }
 
+function Ecrire-JsonSansBom([string]$chemin, $objet) {
+    # PowerShell 5.1 ajoute un BOM avec `-Encoding UTF8` ; JSON.parse cote
+    # Node le refuse. On ecrit donc l'UTF-8 nous-memes, sans BOM.
+    $json = $objet | ConvertTo-Json -Depth 6
+    [System.IO.File]::WriteAllText($chemin, $json, (New-Object System.Text.UTF8Encoding($false)))
+}
+
 function Sauvegarder-Stats {
     try {
         $toSave = @{
@@ -135,7 +157,7 @@ function Sauvegarder-Stats {
             sessionsTotal = $script:stats.sessionsTotal
             demarrages    = $script:stats.demarrages
         }
-        $toSave | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $statsPath -Encoding UTF8
+        Ecrire-JsonSansBom $statsPath $toSave
     } catch { Log "Erreur sauvegarde stats: $($_.Exception.Message)" }
 }
 
@@ -326,7 +348,7 @@ if (Test-Path -LiteralPath $script:cheminComptes) {
 }
 
 function Sauvegarder-Comptes {
-    try { $script:comptes | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $script:cheminComptes -Encoding UTF8 } catch { Log "Erreur sauvegarde comptes: $($_.Exception.Message)" }
+    try { Ecrire-JsonSansBom $script:cheminComptes $script:comptes } catch { Log "Erreur sauvegarde comptes: $($_.Exception.Message)" }
 }
 
 function Generer-Ego {
@@ -547,7 +569,7 @@ function Ajouter-Historique([string]$uid, [string]$qui, [string]$texte, [string]
         $hist.RemoveRange(0, $hist.Count - 400)
     }
     $f = Historique-Chemin $uid $mode
-    try { @($hist.ToArray()) | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $f -Encoding UTF8 } catch {}
+    try { Ecrire-JsonSansBom $f @($hist.ToArray()) } catch {}
 }
 
 function Vider-Historique([string]$uid = "", [string]$mode = "") {
@@ -639,7 +661,13 @@ function Lire-Premier([string[]]$marqueurs, [int]$tempsMs = 30000) {
     return ,@("", $reste)
 }
 
-function Demarrer-Bot([string]$Raison = "") {
+function Demarrer-Bot([string]$Raison = "", [string]$ModeCible = "") {
+    # ModeCible explicite : /mode et /send peuvent demander BLAMUNE alors
+    # que le mode par defaut du serveur est EGO. Sans ce parametre,
+    # Demarrer-Bot relisait $script:mode et relancait Ollama au lieu de
+    # bot.exe (le bouton BLAMUNE ne faisait donc rien).
+    if (-not $ModeCible) { $ModeCible = $script:mode }
+    Log ("Demarrage du mode " + $ModeCible)
     if ($Raison) {
         $histDefaut = Charger-Historique "_defaut"
         if ($histDefaut.Count -gt 0) {
@@ -647,16 +675,19 @@ function Demarrer-Bot([string]$Raison = "") {
         }
     }
     # Mode 1 (EGO) : demarrer Ollama si besoin (sauf si Gemini)
-    if ($script:mode -eq "1") {
+    if ($ModeCible -eq "1") {
         # Reinitialiser les contextes EGO de tous les utilisateurs
         $script:apiHistoriqueParUser = @{}
         if ($script:config.api_provider -ne "gemini") {
             # Demarrer Ollama si pas en cours
             $ollamaOk = Ollama-Demarrer
             if (-not $ollamaOk) {
-                $script:etat = "erreur"
+                $script:pretEgo = $false
                 Ajouter-Historique "_defaut" "systeme" "EGO ne demarre pas. Verifie qu'Ollama est installe."
                 Log "EGO impossible : Ollama non disponible"
+                # Le mode BLAMUNE reste utilisable : on ne met l'etat
+                # global en erreur que si aucun mode ne peut repondre.
+                if (-not $script:pretBot) { $script:etat = "erreur" }
                 return
             }
             # Verifier/telecharger le modele
@@ -665,13 +696,15 @@ function Demarrer-Bot([string]$Raison = "") {
                 Log "Modele $modele non trouve, telechargement..."
                 $tire = Ollama-TirerModele $modele
                 if (-not $tire) {
-                    $script:etat = "erreur"
+                    $script:pretEgo = $false
                     Ajouter-Historique "_defaut" "systeme" "Impossible de telecharger le modele $modele."
                     Log "EGO impossible : modele $modele non telecharge"
+                    if (-not $script:pretBot) { $script:etat = "erreur" }
                     return
                 }
             }
         }
+        $script:pretEgo = $true
         $script:etat = "pret"
         Log ("Mode EGO pret (provider: $($script:config.api_provider), modele: $($script:config.api_model))")
         return
@@ -704,8 +737,8 @@ function Demarrer-Bot([string]$Raison = "") {
     $script:etat = "demarrage"
     try {
         $null = Lire-Jusque "Ton choix :"
-        Ecrire-Bot $script:mode
-        if ($script:mode -eq "2") {
+        Ecrire-Bot $ModeCible
+        if ($ModeCible -eq "2") {
             $null = Lire-Jusque "nom a ton IA :"
             Ecrire-Bot $BotNom
         }
@@ -729,9 +762,15 @@ function Demarrer-Bot([string]$Raison = "") {
         foreach ($l in @($ouverture -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_.Length -gt 0 })) {
             Ajouter-Historique "_defaut" "bot" $l
         }
+        $script:pretBot = $true
         $script:etat = "pret"
-        if ($script:proc -and $script:proc.HasExited) { $script:etat = "arrete" }
+        if ($script:proc -and $script:proc.HasExited) {
+            $script:etat = "arrete"
+            $script:pretBot = $false
+        }
+        Log ("Mode BLAMUNE pret (bot.exe, pid " + $($script:proc.Id) + ")")
     } catch {
+        $script:pretBot = $false
         $script:etat = "erreur"
         Log ("Erreur au demarrage du bot : " + $_.Exception.Message)
     }
@@ -1101,6 +1140,19 @@ $script:relanceMessages = @(
 )
 $script:derniereRelance = 0
 function Envoyer-Message([string]$msg, [string]$modeUtilise, [string]$uid = "") {
+    # Chaque mode est verifie pour lui-meme. Avant, un EGO en echec (Ollama
+    # absent) bloquait aussi le mode BLAMUNE, pourtant servi par le serveur
+    # distant. Le mode 2 relance bot.exe a la demande.
+    if ($modeUtilise -eq "2") {
+        if (-not $script:proc -or $script:proc.HasExited) {
+            Demarrer-Bot "" "2"
+        }
+    } elseif ($modeUtilise -eq "1" -and -not $script:pretEgo) {
+        Demarrer-Bot "" "1"
+        if (-not $script:pretEgo) {
+            return ,@("Le mode EGO a besoin d'Ollama, absent sur ce PC. Passe en mode BLAMUNE.")
+        }
+    }
     if ($script:etat -ne "pret") {
         return ,@("Le bot n'est pas pret, reessaie dans un instant.")
     }
@@ -1552,6 +1604,15 @@ Write-Host ""
 
 Demarrer-Bot
 
+# Si le mode par defaut (EGO/Ollama) ne peut pas demarrer, BLAMUNE
+# (mode 2, bot.exe + serveur distant) reste disponible : on bascule
+# dessus au lieu de laisser tout le site en "erreur".
+if ($script:etat -ne "pret") {
+    Write-Host "  EGO indisponible sur ce PC : bascule automatique sur BLAMUNE."
+    Demarrer-Bot "Bascule automatique sur BLAMUNE (EGO indisponible)" "2"
+    if ($script:etat -eq "pret") { $script:mode = "2" }
+}
+
 if ($script:etat -eq "pret") {
     Write-Host "  Le bot est pret !"
 } else {
@@ -1809,8 +1870,71 @@ try {
                     uid = $uid; pseudo = $pseudo; ip = $clientIP; debut = (Get-Date -Format "yyyy-MM-dd HH:mm:ss"); derniereActivite = (Get-Date -Format "yyyy-MM-dd HH:mm:ss")
                 }
                 Log "Invite cree: $pseudo ($uid) IP=$clientIP"
-                $json = @{ ok = $true; uid = $uid; pseudo = $pseudo } | ConvertTo-Json -Compress
+                $json = @{ ok = $true; uid = $uid; pseudo = $pseudo; jeton = [System.Guid]::NewGuid().ToString("N") } | ConvertTo-Json -Compress
                 $rep = Reponse-HTTP 200 "application/json" $json
+                }
+
+            } elseif ($path -eq "/invite/jeton" -and $httpMethod -eq "POST") {
+                # Reprise du jeton d'invitation (meme contrat que le serveur
+                # Node). Le serveur local ne verifie pas de jeton, mais cette
+                # route manquait : le site la rappelait a CHAQUE chargement et
+                # recevait un 404 visible en console.
+                $body = Extraire-BodyPost $requete
+                $uidReprise = ""
+                if ($requete -match '(?mi)^X-UID:\s*(\S+)') { $uidReprise = $Matches[1] }
+                if (-not $uidReprise) { $uidReprise = Extraire-Param $body "uid" }
+                if ($uidReprise -notmatch '^inv_[0-9A-Za-z]+$') {
+                    $json = @{ ok = $false; message = "Non autorise" } | ConvertTo-Json -Compress
+                    $rep = Reponse-HTTP 401 "application/json" $json
+                } else {
+                    $json = @{ ok = $true; jeton = [System.Guid]::NewGuid().ToString("N") } | ConvertTo-Json -Compress
+                    $rep = Reponse-HTTP 200 "application/json" $json
+                }
+
+            } elseif ($path -eq "/push/config") {
+                # Pas de Web Push dans la version locale : le site masque le
+                # bouton Notifications quand actif vaut faux. Sans cette
+                # route, chaque chargement affichait un 404 en console.
+                $json = @{ ok = $true; actif = $false } | ConvertTo-Json -Compress
+                $rep = Reponse-HTTP 200 "application/json" $json
+
+            } elseif ($path -eq "/proactif") {
+                # Messages spontanes : non geres par le miroir local.
+                $json = @{ ok = $true; messages = @() } | ConvertTo-Json -Compress
+                $rep = Reponse-HTTP 200 "application/json" $json
+
+            } elseif ($path -eq "/avis" -and $httpMethod -eq "POST") {
+                # Vote / signalement : accepte pour que les boutons du site
+                # ne tombent pas en erreur ; rien n'est conserve en local.
+                $json = @{ ok = $true } | ConvertTo-Json -Compress
+                $rep = Reponse-HTTP 200 "application/json" $json
+
+            } elseif ($path -eq "/preferences") {
+                # Le miroir local ne stocke pas la preference d'apprentissage :
+                # on repond une valeur stable, et la case reste figee pour un
+                # invite (comportement attendu par le site).
+                $authInfo = Auth-Extraire $requete
+                $uidPref = $authInfo.uid
+                if (-not $uidPref) {
+                    $json = @{ ok = $false; message = "Non autorise" } | ConvertTo-Json -Compress
+                    $rep = Reponse-HTTP 401 "application/json" $json
+                } else {
+                    $json = @{ ok = $true; apprentissage = $true; modifiable = ($uidPref -notlike "inv_*") } | ConvertTo-Json -Compress
+                    $rep = Reponse-HTTP 200 "application/json" $json
+                }
+
+            } elseif ($path -eq "/stats-perso" -and $httpMethod -eq "GET") {
+                # /stats du chat : compteurs reels tires de l'historique local.
+                $authInfo = Auth-Extraire $requete
+                $uidStats = $authInfo.uid
+                if (-not $uidStats) {
+                    $json = @{ ok = $false; message = "Non autorise" } | ConvertTo-Json -Compress
+                    $rep = Reponse-HTTP 401 "application/json" $json
+                } else {
+                    $modeStats = if ($script:modeParUser.ContainsKey($uidStats)) { $script:modeParUser[$uidStats] } else { $script:mode }
+                    $histStats = Charger-Historique $uidStats $modeStats
+                    $json = @{ ok = $true; messages = @($histStats).Count; sessions = 1; jours = 0 } | ConvertTo-Json -Compress
+                    $rep = Reponse-HTTP 200 "application/json" $json
                 }
 
             } elseif ($path -eq "/logout" -and $httpMethod -eq "POST") {
@@ -1924,8 +2048,11 @@ try {
 
             } elseif ($path -eq "/mode" -and $httpMethod -eq "POST") {
                 $m = ""
+                $messageMode = ""
                 $body = Extraire-BodyPost $requete
                 if ($body -ne "") { $m = Extraire-Param $body "m" }
+                # Tolerant : certains clients envoient "mode=" (le site envoie "m=").
+                if ($m -eq "" -and $body -ne "") { $m = Extraire-Param $body "mode" }
                 if ($m -eq "" -and $data.ContainsKey("m")) { $m = $data["m"] }
                 $authInfo = Auth-Extraire $requete
                 $uid = $authInfo.uid
@@ -1939,15 +2066,29 @@ try {
                     $script:modeParUser[$uid] = $m
                     $labelMode = if ($m -eq '1') { "EGO" } else { "BLAMUNE INTELLIGENT" }
                     Log "Mode change pour $uid : $labelMode"
-                    # Demarrer le bot correspondant seulement s'il n'est pas deja en cours
-                    if ($m -eq "2" -and (-not $script:proc -or $script:proc.HasExited)) {
-                        Demarrer-Bot "Activation BLAMUNE INTELLIGENT"
-                    } elseif ($m -eq "1" -and $script:config.api_provider -ne "gemini" -and -not (Ollama-EstEnCours)) {
-                        Ollama-Demarrer | Out-Null
+                    # Demarrer le fournisseur du mode choisi. ModeCible est
+                    # indispensable : sans lui, Demarrer-Bot relisait le mode
+                    # global (souvent "1") et lancait Ollama au lieu de
+                    # bot.exe quand on cliquait sur BLAMUNE.
+                    if ($m -eq "2") {
+                        if (-not $script:proc -or $script:proc.HasExited) {
+                            Demarrer-Bot "Activation BLAMUNE INTELLIGENT" "2"
+                        }
+                    } elseif ($m -eq "1" -and -not $script:pretEgo) {
+                        Demarrer-Bot "Activation EGO" "1"
+                        # Pas d'Ollama sur ce PC : on ne laisse pas l'utilisateur
+                        # dans un mode qui ne peut pas repondre. On revient a
+                        # BLAMUNE et on le DIT (le site affiche `message`).
+                        if (-not $script:pretEgo) {
+                            $script:modeParUser[$uid] = "2"
+                            $messageMode = "Le mode EGO a besoin d'Ollama, absent sur ce PC. Mode BLAMUNE conserve."
+                        }
                     }
                 }
                 $userMode = if ($script:modeParUser.ContainsKey($uid)) { $script:modeParUser[$uid] } else { $script:mode }
-                $json = @{ etat = $script:etat; mode = $userMode } | ConvertTo-Json -Compress
+                $json = @{ etat = $script:etat; mode = $userMode }
+                if ($messageMode) { $json.message = $messageMode }
+                $json = $json | ConvertTo-Json -Compress
                 $rep = Reponse-HTTP 200 "application/json" $json
 
             } elseif ($path -eq "/profil" -and $httpMethod -eq "POST") {
@@ -2038,7 +2179,7 @@ try {
                     if ($nouveauCfg.api_model)     { $script:config.api_model = $nouveauCfg.api_model }
                     if ($nouveauCfg.api_url)       { $script:config.api_url = $nouveauCfg.api_url }
                     # Sauvegarder dans config.json
-                    $script:config | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $configPath -Encoding UTF8
+                    Ecrire-JsonSansBom $configPath $script:config
                     $json = @{ ok = $true; message = "Configuration mise a jour." } | ConvertTo-Json -Compress
                 } catch {
                     $json = @{ ok = $false; message = "Erreur de configuration" } | ConvertTo-Json -Compress
@@ -2055,8 +2196,19 @@ try {
                 $nomSite = $path.TrimStart('/')
                 if ($nomSite -eq '' -or $nomSite -eq 'index.html') { $nomSite = 'index.html' }
                 $fichier = Lire-FichierSite $nomSite
+                # URL sans extension ("/cookies", "/confidentialite") : le
+                # site appelle ces pages comme sur le serveur Node, qui les
+                # sert depuis <page>.html. Sans ce repli, chaque lien legal
+                # du pied de page repondait 404 en local.
+                if ($fichier -eq $null -and $nomSite -notmatch '\.[a-zA-Z0-9]+$') {
+                    $fichier = Lire-FichierSite ($nomSite + '.html')
+                }
                 if ($fichier -ne $null) {
-                    $rep = Reponse-Octets 200 (Type-Contenu $nomSite) $fichier
+                    $type = Type-Contenu $nomSite
+                    if ($type -eq 'application/octet-stream' -and $nomSite -notmatch '\.[a-zA-Z0-9]+$') {
+                        $type = Type-Contenu ($nomSite + '.html')
+                    }
+                    $rep = Reponse-Octets 200 $type $fichier
                 } else {
                     $rep = Reponse-HTTP 404 "text/html" "Page introuvable"
                 }

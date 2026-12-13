@@ -98,6 +98,9 @@ const rechercheWeb = creerRechercheWeb({
 // et exposent etat() pour /admin.
 const concurrence = require('./lib/concurrence');
 const tension = require('./lib/tension');
+// Les scripts PowerShell ecrivent parfois ces JSON avec un BOM ; JSON.parse
+// le refuse. Toutes les lectures de fichiers globaux passent par lireJson.
+const { lireJson } = require('./lib/json_fichier');
 // L'eco ne s'arme pas silencieusement (phase 3, P3-3) : une ligne a l'entree
 // et a la sortie, jamais une par message (voir journaliserTransitions).
 tension.configurerJournal((msg) => loggerErreur('tension', msg));
@@ -147,18 +150,18 @@ app.use((req, res, next) => {
               : route === 'preferences'
                 ? 'preferences'
                 : route === 'profil' || route.startsWith('profil/')
-              ? 'profil'
-              : route === 'historique' || route.startsWith('historique/')
-                ? 'historique'
-                : route === 'stats' || route.startsWith('stats/')
-                  ? 'stats'
-                  : route === 'statique'
-                    ? 'statique'
-                    : route === 'push'
-                      ? 'push'
-                      : route === 'invite'
-                        ? 'invite'
-                        : 'statique';
+                  ? 'profil'
+                  : route === 'historique' || route.startsWith('historique/')
+                    ? 'historique'
+                    : route === 'stats' || route.startsWith('stats/')
+                      ? 'stats'
+                      : route === 'statique'
+                        ? 'statique'
+                        : route === 'push'
+                          ? 'push'
+                          : route === 'invite'
+                            ? 'invite'
+                            : 'statique';
 
   // Rate limit par IP pour les routes sensibles.
   // /send est VOLONTAIREMENT absent : son quota vit dans lib/routes/send.js
@@ -545,7 +548,7 @@ function chargerStats() {
   try {
     const f = path.join(RACINE, 'stats.json');
     if (fs.existsSync(f)) {
-      const s = JSON.parse(fs.readFileSync(f, 'utf8'));
+      const s = lireJson(f);
       if (s && typeof s === 'object') stats = Object.assign({}, stats, s);
     }
   } catch (e) {
@@ -703,7 +706,7 @@ const FICHIER_INVITES = path.join(RACINE, 'invites.json');
 function chargerInvites() {
   try {
     if (fs.existsSync(FICHIER_INVITES)) {
-      const brut = JSON.parse(fs.readFileSync(FICHIER_INVITES, 'utf8'));
+      const brut = lireJson(FICHIER_INVITES);
       if (brut && typeof brut === 'object') return brut;
     }
   } catch (e) {}
@@ -909,7 +912,7 @@ function appliquerSauvegarde(snap) {
   if (savoirRestaure || cles.indexOf('savoir.txt') >= 0) chargerSavoirSecours();
   // Rechargement immediat : aucun redemarrage necessaire.
   try {
-    comptes = JSON.parse(fs.readFileSync(COMPTES_PATH, 'utf8'));
+    comptes = lireJson(COMPTES_PATH);
   } catch (e) {}
   invitesJeton = chargerInvites();
   if (snap.stats && typeof snap.stats === 'object') {
@@ -990,19 +993,14 @@ function extraireChamp(req, champ) {
 // ==================== USER DIR ====================
 // Implementation dans lib/memoire.js. USERS_DIR est defini plus haut, dans
 // CONFIG : c'est le seul point de contact avec le disque.
-const {
-  dossierUser,
-  lireMemoire,
-  ecrireMemoire,
-  effacerMemoire,
-  sauvegarderMemoireComplete
-} = creerMemoire({
-  usersDir: USERS_DIR,
-  storage,
-  ecritures,
-  // Un fait appris qui ne s'ecrit pas est une perte silencieuse : trace.
-  logger: loggerErreur
-});
+const { dossierUser, lireMemoire, ecrireMemoire, effacerMemoire, sauvegarderMemoireComplete } =
+  creerMemoire({
+    usersDir: USERS_DIR,
+    storage,
+    ecritures,
+    // Un fait appris qui ne s'ecrit pas est une perte silencieuse : trace.
+    logger: loggerErreur
+  });
 
 // ==================== AUTO-APPRENTISSAGE BLAMUNE ====================
 // Implementation dans lib/auto_apprentissage.js ; le cablage se trouve plus
@@ -1189,8 +1187,7 @@ async function modeleClassique(modele, contents, budget, patient, avecOutils, su
       return modeleClassiqueBrut(modele, contents, sansReflexion, avecOutils, surUsage);
     if (e && e.recherche)
       return modeleClassiqueBrut(modele, contents, sansReflexion, avecOutils, surUsage);
-    if (e && e.reflexion)
-      return modeleClassiqueBrut(modele, contents, false, avecOutils, surUsage);
+    if (e && e.reflexion) return modeleClassiqueBrut(modele, contents, false, avecOutils, surUsage);
     const delai = delaiIndique(e);
     // Tout 429 remet les taches de fond en veille, meme sans "retry in"
     // ("Resource has been exhausted" n'en indique pas).

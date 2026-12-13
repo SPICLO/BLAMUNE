@@ -59,7 +59,7 @@ jobs:
         run: npm test
 
       # E2E : routes non ombriquees (le catcher app.get('*') reste le
-      # dernier enregistre) + cycle de vie d'une invite duree 48 h
+      # dernier enregistre) + cycle de vie d'une invite duree 24 h
       # comprimee a 1 s (le VRAI server.js purge dossier, cloud, jeton,
       # puis refuse). Une seule entree, la meme que `npm run test:e2e` :
       # un test qui n'existe que dans le YAML finit par diverger du local.

@@ -205,3 +205,46 @@ test('fnv1a : collide pas les cles differentes courantes', () => {
   );
   assert.strictEqual(vus.size, 5);
 });
+
+// ---- Disjoncteur reseau (client natif, serveur local jete) -------------
+//  Vecu : un Qdrant injoignable ajoutait une tentative (et une ligne de
+//  journal) a CHAQUE message. Doit : deux echecs, puis silence pendant la
+//  pause, puis reprise au premier succes.
+test('disjoncteur : pause apres deux echecs, reprise apres la pause', async () => {
+  const http = require('http');
+  let requetes = 0;
+  let casse = true;
+  const serveur = http.createServer((req, res) => {
+    requetes++;
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ result: [] }));
+  });
+  serveur.on('connection', (socket) => {
+    if (casse) socket.destroy();
+  });
+  await new Promise((r) => serveur.listen(0, '127.0.0.1', r));
+  const port = serveur.address().port;
+
+  const q = creerQdrantFaits({
+    url: 'http://127.0.0.1:' + port,
+    cleApi: 'k',
+    collection: 'test',
+    sansAccents,
+    actifForcer: true,
+    delaiPauseMs: 300,
+    logger: null
+  });
+
+  assert.strictEqual(await q.chercher('un'), null);
+  assert.strictEqual(await q.chercher('deux'), null);
+  // En pause : plus aucune connexion, reponse immediate.
+  assert.strictEqual(await q.chercher('trois'), null);
+  assert.strictEqual(requetes, 0, 'aucune requete HTTP complete pendant les echecs');
+
+  casse = false;
+  await new Promise((r) => setTimeout(r, 350));
+  const ok = await q.chercher('quatre');
+  assert.deepStrictEqual(ok, [], 'la recherche repond apres la pause');
+  assert.strictEqual(requetes, 1, 'une seule requete apres la pause');
+  serveur.close();
+});

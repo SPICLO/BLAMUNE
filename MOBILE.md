@@ -24,9 +24,17 @@ soumission.
   profil, confirmation en deux temps (`DELETE /compte`). Le serveur efface le
   compte, le dossier, le cloud et la mémoire vive, et refuse de supprimer un
   invité ou l'admin.
-- **Pages légales** FR/EN aux URLs propres `/confidentialite` et `/conditions`
-  (`site/confidentialite.html`, `site/conditions.html`, `site/legal.css`,
-  `site/legal.js`), liées depuis l'écran d'authentification et le profil.
+- **Page publique de suppression** : `/supprimer-compte` (FR/EN) décrit le
+  parcours in-app et la procédure par e-mail. URL à déclarer dans Play Console
+  (Data safety) : `https://blamune.onrender.com/supprimer-compte`.
+- **Signalement de contenu IA in-app** : un bouton « Signaler » accompagne
+  chaque réponse du bot (motif fermé : dangereux, harcèlement, fausse
+  information, autre). `POST /avis` accepte `avis: 'report'`, le panneau admin
+  affiche les signalements comme une file de travail.
+- **Pages légales** FR/EN aux URLs propres `/confidentialite`, `/conditions` et
+  `/cookies` (`site/confidentialite.html`, `site/conditions.html`,
+  `site/cookies.html`, `site/legal.css`, `site/legal.js`), liées depuis l'écran
+  d'authentification, le profil et les pieds de page légaux.
 
 > Le code source du site reste **unique** : `site/`. `cap sync` le copie dans
 > les plateformes natives. Ne jamais modifier la copie dans `android/`.
@@ -130,7 +138,12 @@ Le premier envoi peut garder `versionCode 1` et `versionName "1.0"`.
    - **Data safety** : déclarer les données collectées (compte, messages,
      mémoire) et leur chiffrement en transit ;
    - classification du contenu et public cible ;
-   - suppression de compte : parcours in-app (profil > Supprimer mon compte).
+   - suppression de compte : URL publique
+     `https://blamune.onrender.com/supprimer-compte` **et** parcours in-app
+     (profil > Supprimer mon compte) ;
+   - **contenu généré par IA** : déclarer que l'app génère du contenu, qu'un
+     filtre existe côté serveur et que chaque réponse peut être signalée
+     depuis l'app (bouton « Signaler »).
 3. Fiche store :
    - nom, description courte (80 caractères), description complète ;
    - icône 512×512 (déjà dans `site/icon-512.png`) ;
@@ -158,8 +171,13 @@ npm run mobile:ios
 
 - [x] **Suppression de compte in-app** : bouton dans le profil, confirmation
       en deux temps, `DELETE /compte` côté serveur.
-- [x] **Politique de confidentialité et CGU** publiques : `/confidentialite`
-      et `/conditions` (FR/EN), liées depuis l'auth et le profil.
+- [x] **Politique de confidentialité, CGU et politique cookies** publiques :
+      `/confidentialite`, `/conditions` et `/cookies` (FR/EN), liées depuis
+      l'auth, le profil et les pieds de page.
+- [x] **Page publique de suppression de compte** : `/supprimer-compte`
+      (FR/EN), exigée par Google Play en plus du parcours in-app.
+- [x] **Signalement d'un contenu généré par l'IA** : bouton « Signaler » sous
+      chaque réponse, motif fermé, file de travail dans le panneau admin.
 - [ ] **Identité de l'éditeur** : les pages légales utilisent encore
       `blamune@project.com` (adresse provisoire reprise de `package.json`).
       Remplacer par une adresse surveillée, et compléter le nom et l'adresse
@@ -258,3 +276,74 @@ App Store : 6,7" et 6,1" obligatoires, iPad seulement si l'app le supporte.
 6. Thème clair (montre la personnalisation).
 
 Bannière Play Store : 1024×500, sans texte essentiel près des bords.
+
+## 12. Réponses prêtes pour Play Console
+
+### Identité et coordonnées
+
+| Champ                        | Valeur à saisir                                               |
+| ---------------------------- | ------------------------------------------------------------- |
+| Nom du développeur           | _à confirmer_ (personne physique ou société)                  |
+| E-mail de contact            | _à confirmer_ (adresse surveillée, pas `blamune@project.com`) |
+| Site web                     | `https://blamune.onrender.com`                                |
+| Politique de confidentialité | `https://blamune.onrender.com/confidentialite`                |
+| Conditions d'utilisation     | `https://blamune.onrender.com/conditions`                     |
+| Suppression de compte        | `https://blamune.onrender.com/supprimer-compte`               |
+| Catégorie                    | Communication (ou Divertissement)                             |
+| Public cible                 | 15 ans et plus                                                |
+| Publicités                   | **Aucune**                                                    |
+| Achats intégrés              | **Aucun**                                                     |
+
+### Data safety (sécurité des données)
+
+À déclarer :
+
+- **Données collectées** : identifiants de compte (pseudonyme, mot de passe
+  haché), messages et contenu des conversations, mémoire personnelle (faits,
+  préférences), historique de discussion, identifiant d'appareil technique
+  (`blamune_userId`), abonnement push si activé.
+- **Finalité** : fonctionnement de l'application et personnalisation de la
+  conversation. Pas de publicité, pas de revente, pas de profilage publicitaire.
+- **Chiffrement en transit** : oui (HTTPS).
+- **Suppression** : l'utilisateur peut demander la suppression dans l'app
+  (profil > Supprimer mon compte) et via
+  `https://blamune.onrender.com/supprimer-compte`.
+- **Partage avec des tiers** : hébergeur (Render), stockage cloud
+  (Cloudflare KV), fournisseur d'IA — uniquement pour produire les réponses.
+  Aucun courtier en données.
+
+### Contenu généré par l'IA
+
+- L'app génère du contenu conversationnel par IA : **oui**.
+- Un filtre de sécurité existe côté serveur avant l'envoi.
+- Chaque réponse peut être **signalée depuis l'app** (bouton « Signaler »,
+  motif fermé). Les signalements arrivent dans le panneau admin.
+- L'utilisateur est averti que l'IA peut se tromper (fiche store et écran
+  d'accueil).
+
+### Classification du contenu
+
+Répondre honnêtement au questionnaire. Attendu pour BLAMUNE :
+
+- violence, sang, langage grossier, drogue, alcool, jeu d'argent : **non**
+  (hors contenu généré par l'utilisateur, qui reste modulé par le filtre) ;
+- contenu sexuel : **non** ;
+- interaction entre utilisateurs / partage de contenu : **non** (pas de réseau
+  social, pas de messages entre comptes) ;
+- achats numériques : **non** ;
+- localisation précise partagée : **non**.
+
+La classification finale sera calculée par Google ; ces réponses donnent le
+résultat attendu (généralement « 12+ » ou « 15+ »).
+
+### Piste de test
+
+1. **Test interne** : 1 à 100 testeurs, disponible en quelques minutes.
+2. **Test fermé** : obligatoire pour un compte personnel récent —
+   **12 testeurs pendant 14 jours consécutifs** avant de demander la
+   production.
+3. **Production** : déploiement progressif (10 % → 50 % → 100 %).
+
+Fournir aux testeurs un compte de démonstration ou les identifiants d'un
+compte de test, et vérifier que le serveur Render reste éveillé pendant la
+période (plan payant recommandé).

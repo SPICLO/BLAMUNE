@@ -219,9 +219,11 @@ async function migrerSession() {
 // pire couple, pas une reponse orpheline).
 var dernierMessageMoi = '';
 
-function envoyerAvis(avis, msg, reponse) {
+function envoyerAvis(avis, msg, reponse, motif) {
   var ah = authHeaders();
-  fetch('/avis', {
+  var corps = { avis: avis, msg: msg || '', reponse: reponse || '' };
+  if (motif) corps.motif = motif;
+  return fetch('/avis', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -229,8 +231,77 @@ function envoyerAvis(avis, msg, reponse) {
       'X-UID': ah['X-UID'] || '',
       'X-Jeton': ah['X-Jeton'] || ''
     },
-    body: JSON.stringify({ avis: avis, msg: msg || '', reponse: reponse || '' })
-  }).catch(function () {});
+    body: JSON.stringify(corps)
+  })
+    .then(function (r) {
+      return !!(r && r.ok);
+    })
+    .catch(function () {
+      return false;
+    });
+}
+
+// Signalement d'une reponse IA (exigence Google Play pour les applications
+// qui generent du contenu). Le motif reste une liste fermee : le serveur ne
+// stocke jamais de texte libre. Le panneau vit dans la bulle, pas dans une
+// fenetre native : il fonctionne aussi dans la WebView Capacitor.
+function ouvrirSignalement(conteneur, msg, reponse, tr) {
+  if (conteneur.querySelector('.avis-signalement')) return;
+  var boite = document.createElement('div');
+  boite.className = 'avis-signalement';
+  var label = document.createElement('label');
+  label.className = 'avis-signalement-label';
+  label.textContent = tr('Motif du signalement');
+  var sel = document.createElement('select');
+  sel.className = 'avis-signalement-motif';
+  var motifs = [
+    ['dangereux', tr('Contenu dangereux')],
+    ['harcelement', tr('Harcelement')],
+    ['fausse-info', tr('Fausse information')],
+    ['autre', tr('Autre')]
+  ];
+  motifs.forEach(function (m) {
+    var o = document.createElement('option');
+    o.value = m[0];
+    o.textContent = m[1];
+    sel.appendChild(o);
+  });
+  var envoyer = document.createElement('button');
+  envoyer.type = 'button';
+  envoyer.className = 'btn-avis-action';
+  envoyer.textContent = tr('Envoyer');
+  var annuler = document.createElement('button');
+  annuler.type = 'button';
+  annuler.className = 'btn-avis-action btn-avis-annuler';
+  annuler.textContent = tr('Annuler');
+  var etat = document.createElement('span');
+  etat.className = 'avis-signalement-etat';
+  label.appendChild(sel);
+  boite.appendChild(label);
+  boite.appendChild(envoyer);
+  boite.appendChild(annuler);
+  boite.appendChild(etat);
+  conteneur.appendChild(boite);
+  sel.focus();
+
+  annuler.addEventListener('click', function () {
+    boite.remove();
+  });
+  envoyer.addEventListener('click', async function () {
+    envoyer.disabled = true;
+    annuler.disabled = true;
+    var ok = await envoyerAvis('report', msg, reponse, sel.value);
+    if (ok) {
+      conteneur.classList.add('signale');
+      boite.replaceChildren();
+      etat.textContent = tr('Signalement envoye. Merci.');
+      boite.appendChild(etat);
+    } else {
+      envoyer.disabled = false;
+      annuler.disabled = false;
+      etat.textContent = tr('Signalement impossible pour le moment.');
+    }
+  });
 }
 
 // Retrouver un jeton d'invite (correctif A). Sans jeton, le serveur REFUSE
@@ -1105,6 +1176,11 @@ function ajouterMessage(qui, texte, confiance, epoch) {
   // (le vote est rattache a l'uid pour l'anti-spam ; un invite n'a pas
   // d'uid stable). Une bulle deja votee n'est pas revotable.
   if (qui === 'bot' && estAuth()) {
+    var tr = window.I18N
+      ? window.I18N.t
+      : function (c) {
+          return c;
+        };
     var avis = document.createElement('div');
     avis.className = 'avis';
     var texteVote = texte;
@@ -1119,6 +1195,11 @@ function ajouterMessage(qui, texte, confiance, epoch) {
     btnKo.className = 'btn-avis';
     btnKo.setAttribute('aria-label', 'Reponse a retravailler');
     btnKo.textContent = '👎';
+    var btnSignaler = document.createElement('button');
+    btnSignaler.type = 'button';
+    btnSignaler.className = 'btn-avis btn-signaler';
+    btnSignaler.setAttribute('aria-label', tr('Signaler cette reponse'));
+    btnSignaler.textContent = tr('Signaler');
     btnOk.addEventListener('click', function () {
       if (avis.classList.contains('vote')) return;
       avis.classList.add('vote');
@@ -1131,8 +1212,13 @@ function ajouterMessage(qui, texte, confiance, epoch) {
       btnKo.classList.add('choisi');
       envoyerAvis('down', msgVote, texteVote);
     });
+    btnSignaler.addEventListener('click', function () {
+      if (avis.classList.contains('signale')) return;
+      ouvrirSignalement(avis, msgVote, texteVote, tr);
+    });
     avis.appendChild(btnOk);
     avis.appendChild(btnKo);
+    avis.appendChild(btnSignaler);
     corps.appendChild(avis);
   }
 
@@ -2756,7 +2842,13 @@ async function changerMode(m) {
     clearTimeout(abortTimer);
     majMode(String(j.mode || '2'), true);
     majStatut(j.etat);
-    afficherToastDeco('Mode ' + (String(j.mode) === '1' ? 'EGO' : 'BLAMUNE') + ' actif !', 'ok');
+    // Le serveur local dit pourquoi un mode n'a pas pu s'activer (EGO sans
+    // Ollama) : le montrer tel quel plutot qu'un "Mode actif" mensonger.
+    if (j.message) {
+      afficherToastDeco(String(j.message));
+    } else {
+      afficherToastDeco('Mode ' + (String(j.mode) === '1' ? 'EGO' : 'BLAMUNE') + ' actif !', 'ok');
+    }
   } catch (e) {
     majStatut('horsligne', 'Serveur injoignable');
   }

@@ -50,13 +50,13 @@ check("pas de disque persistant (reserve aux plans payants)",
       not re.search(r'^\s*disk:', ry, re.M),
       "un bloc disk: ferait echouer le plan free")
 
-check("JSONBIN_API_KEY declaree",
-      "JSONBIN_API_KEY" in ry,
-      "sans elle, comptes / memoires / savoir appris sont perdus a chaque redeloiement")
-
-check("JSONBIN_BIN_ID declare",
-      "JSONBIN_BIN_ID" in ry,
-      "recommande : evite de retrouver le bin a chaque demarrage")
+# La persistance est assuree par Cloudflare KV (storage.js) depuis le retrait
+# de JSONBin. Les trois variables doivent etre declarees en sync: false : sans
+# elles, comptes / memoires / savoir appris sont perdus a chaque redeloiement.
+for cle_kv in ("CF_KV_ACCOUNT_ID", "CF_KV_NAMESPACE_ID", "CF_KV_API_TOKEN"):
+    check(f"{cle_kv} declaree en sync: false",
+          re.search(rf'key:\s*{cle_kv}\s*\n\s*sync:\s*false', ry) is not None,
+          "sans elle, comptes / memoires / savoir appris sont perdus a chaque redeloiement")
 
 check("healthCheckPath present", "healthCheckPath" in ry)
 
