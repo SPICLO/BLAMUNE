@@ -17,21 +17,26 @@ Deux rappel automatiques. Aucun compte a creer.
 
 ### Rappel interne
 
-Toutes les 2 min 30, le serveur appelle sa propre route `/health`, mais
-**uniquement si personne n'est connecte** : quand quelqu'un discute, ses
-messages empechent deja la mise en veille, le rappel ne serait qu'une
-requete inutile.
+Toutes les 2 min 30 (et une fois au demarrage), le serveur appelle sa propre
+route `/health`, **meme si des visiteurs sont connectes** : une connexion
+n'est jamais fermee par le client, s'en servir comme condition arretait le
+rappel pour de bon des qu'un onglet avait ete ouvert.
 
-Pour le desactiver (developpement, tests) : `KEEPALIVE=0`.
+Pour le desactiver (developpement, tests) : `KEEPALIVE=0`. **En production,
+ne jamais la mettre a 0** : c'est le seul mecanisme qui tourne sans
+dependre d'un tiers.
 
 ### Rappel externe
 
-Workflow GitHub Actions planifie, toutes les 5 minutes, avec trois
-tentatives espacees de 10 secondes.
+Workflow GitHub Actions planifie (deux crons : toutes les 5 minutes, et toutes
+les 6 heures en secours), avec cinq tentatives espacees de 15 secondes
+(`--retry-all-errors` rejoue aussi les 502/503 du reveil). Il se reprogramme a
+chaque push sur `main`.
 
 Pour changer l'URL : **Settings > Secrets and variables > Actions >
 Variables > BLAMUNE_URL**. Sans elle, le repli est
-`https://blamune.onrender.com`.
+`https://blamune.onrender.com`. Une variable `KEEPALIVE_URL` (facultative) fait
+pinger un second service en fin de job.
 
 ## Deux limites, dites franchement
 
@@ -39,21 +44,18 @@ Variables > BLAMUNE_URL**. Sans elle, le repli est
 interne ne s'execute pas quand le processus dort. C'est le rappel externe
 qui fait les deux offices, et lui seul.
 
-**Le rappel externe peut avoir du retard.** Les workflows planifies de GitHub
-Actions sont parfois decales de plusieurs minutes aux heures de pointe. Et
-cron n'accepte pas moins de 5 minutes : les 2 ou 3 minutes demandes ne sont
-pas atteignables par ce mecanisme. Cinq minutes reste tres en deca des 15
-minutes de Render.
+**Le rappel externe n'est PAS fiable, et on l'a mesure.** En pratique, le
+cron de 5 minutes ne passe qu'une fois toutes les 8 a 25 heures (historique
+GitHub Actions observe). Causes : GitHub ne garantit pas la ponctualite des
+crons, et **desactive purement et simplement les workflows planifies d'un
+depot inactif depuis 60 jours**. Le rappel interne continue de tourner, mais
+l'externe, lui, ne part plus - et c'est le seul qui reveille une instance
+endormie.
 
-**GitHub desactive les workflows planifies d'un depot inactif depuis 60
-jours.** Un depot sans commit ni issue pendant deux mois voit ses planifications
-mises en pause, silencieusement. Le rappel interne continue de tourner, mais
-l'externe ne part plus. C'est un argument de plus pour UptimeRobot si le
-projet peut rester inactif longtemps.
-
-Si tu veux une regularite garantie, il faut un service externe de
-monitoring — voir plus bas. Le workflow GitHub couvre le cas courant,
-UptimeRobot couvre le cas exigeant.
+**Conclusion : garder GitHub Actions comme filet, mais ajouter un service de
+monitoring dedie** (gratuit, 2 a 5 minutes) pour une vraie regularite. Un
+moniteur qui pointe regulierement est la seule solution fiable sur l'offre
+gratuite de Render.
 
 ## Option externe, pour aller plus loin
 
@@ -77,11 +79,17 @@ Zero delai, service toujours actif. Supprime la question.
 ## Verification
 
 1. Ouvre <https://blamune.onrender.com/health> : doit repondre `{"ok":true,...}`
-2. Attends 20 minutes sans aucune interaction
-3. Recharge la page et envoie un message : la reponse doit etre immediate
-4. Dans GitHub, onglet **Actions > Keep-alive** : les executions doivent
-   regularly reussir
+2. Regarde les executions du workflow : `Actions > Keep-alive` (onglet GitHub).
+   Un ecart de plus d'**1 heure** entre deux executions = le monitoring GitHub
+   ne fait pas le travail, il faut le service externe ci-dessus.
+3. Attends 20 minutes sans interaction, recharge, envoie un message : la
+   reponse doit etre immediate.
+4. Si l'instance redemarre souvent, `uptime` dans `/health` le montre : un
+   uptime en minutes apres des heures d'inactivite = l'instance a ete endormie
+   et reveillee par un visiteur.
 
-Si le site met toujours 5 secondes a repondre apres 20 minutes, c'est que
-le rappel externe ne tourne pas : verifie que le workflow **Keep-alive** est
-actif (onglet Actions) et que les executions ne sont pas toutes en echec.
+Verification automatique de l'ecart des executions :
+
+```
+gh api repos/SPICLO/BLAMUNE/actions/workflows/keepalive.yml/runs?per_page=10
+```

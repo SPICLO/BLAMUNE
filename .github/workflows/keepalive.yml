@@ -25,7 +25,17 @@ on:
     # Toutes les 5 minutes. Le premier intervalle '*' sert a ne tirer que
     # aux minutes divisibles par 5.
     - cron: '*/5 * * * *'
+    # SECONDE PLANIFICATION (~toutes les 6 h, decalee) : GitHub ne respecte
+    # que mollement le cron de 5 min (observé : un passage toutes les 8 a 25
+    # heures), et desactive en plus les workflows planifies d un depot inactif
+    # depuis 60 jours. Un second cron ne corrige pas la ponctualite, mais il
+    # reduit le risque d une longue tracnee de mise en veille.
+    - cron: '7 */6 * * *'
   workflow_dispatch:
+  # Chaque push reprogramme le planificateur : c'est ce qui evite la
+  # desactivation pour inactivite du depot.
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -62,9 +72,23 @@ jobs:
           # Les retries reprennent les erreurs transitoires, dont le moment
           # exact ou Render reveille l instance : c'est precisement la ou le
           # premier appel echoue presque toujours.
+          #   --retry-all-errors : un 502/503 pendant le reveil n'est pas une
+          #   erreur "transitoire" au sens de curl (--retry seul ne rejoue
+          #   que les erreurs reseau) : sans ce drapeau, le reveil echouait.
           curl --silent --show-error --fail \
-               --retry 3 --retry-delay 10 --retry-connrefused \
+               --retry 5 --retry-delay 15 --retry-connrefused --retry-all-errors \
                --max-time 120 \
                --output /dev/null \
                --write-out "HTTP %{http_code} en %{time_total}s\n" \
                "$CIBLE/health"
+
+      # Le vrai remede au reveil : un second service SPECIALISE pour le
+      # maintien en vie, independant de GitHub Actions (voir KEEPALIVE.md).
+      - name: Rappel a UptimeRobot / cron-job.org (facultatif)
+        if: vars.KEEPALIVE_URL != ''
+        env:
+          SECONDAIRE: ${{ vars.KEEPALIVE_URL }}
+        run: |
+          curl --silent --show-error --fail --max-time 30 \
+               --output /dev/null \
+               "${SECONDAIRE%/}/health" || true

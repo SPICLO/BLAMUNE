@@ -793,13 +793,30 @@ function serveurCompteur(t) {
   });
 }
 
-test('keepalive : ne rappelle pas quand un utilisateur est connecte', async (t) => {
+test('keepalive : rappelle MEME quand un utilisateur est connecte', async (t) => {
+  // Une connexion n'est jamais fermee par le client : s'en servir comme
+  // condition arretait le rappel pour toujours (et l'instance s'endormait).
   const s = await serveurCompteur(t);
   const ka = demarrerKeepalive({ port: s.port, estConnecte: () => true });
   t.after(() => ka.arreter());
-  ka.rappel();
+  assert.strictEqual(ka.rappel(), true, 'un visiteur connecte ne doit plus couper le rappel');
   await new Promise((r) => setTimeout(r, 250));
-  assert.strictEqual(s.hits(), 0, 'une requete a ete envoyee alors que quelqu un est actif');
+  assert.strictEqual(s.hits(), 1, 'le rappel doit partir malgre la presence d un visiteur');
+});
+
+test('keepalive : le journal ne repete pas la meme erreur a chaque echec', async (t) => {
+  const erreurs = [];
+  const ka = demarrerKeepalive({
+    port: 1,
+    estConnecte: () => false,
+    logger: (serie, msg) => erreurs.push(msg)
+  });
+  t.after(() => ka.arreter());
+  ka.rappel();
+  await new Promise((r) => setTimeout(r, 150));
+  ka.rappel();
+  await new Promise((r) => setTimeout(r, 150));
+  assert.strictEqual(erreurs.filter((m) => m !== 'retour a la normale').length, 1);
 });
 
 test('keepalive : rappelle sur /health quand personne n est connecte', async (t) => {
