@@ -1,7 +1,40 @@
-# Site chat prive derriere authentification : rien a indexer.
-# Les robots qui parcourent chaque fichier sans cache brulent la bande
-# passante mensuelle (suspension Render au-dela de 5 Go sortis/mois).
-# La garde RATE_STATIQUE_GET limite en plus les clients qui ignores
-# ce fichier (429 a corps minuscule des 120/min/IP).
+# BLAMUNE - site public : indexation AUTORISEE (dec. 2026).
+# Les robots sont bienvenus sur les pages publiques : accueil, journal,
+# pages legales. Seuls l'administration et les routes API sont exclus :
+# ils n'ont aucun contenu a indexer et leurs reponses sont personnelles
+# ou ephemeres.
+#
+# La garde RATE_STATIQUE_GET (120 req/min/IP) et le plafond quotidien en
+# octets (lib/garde_fichiers.js) protegent la bande passante Render : un
+# robot raisonnable (crawl lent) n'y touche pas.
+
 User-agent: *
-Disallow: /
+Allow: /
+Allow: /journal.html
+Disallow: /admin
+Disallow: /invite
+Disallow: /send
+Disallow: /session
+Disallow: /savoir
+Disallow: /push
+Disallow: /stats
+Disallow: /connexions
+Disallow: /tous-les-messages
+Disallow: /preferences
+Disallow: /historique
+Disallow: /profil
+Disallow: /proactif
+Disallow: /compte
+Disallow: /login
+Disallow: /logout
+Disallow: /register
+Disallow: /avis
+Disallow: /config-api
+Disallow: /mode
+Disallow: /ping
+Disallow: /health
+# /journal est l'API JSON du journal ; la page publique est /journal.html
+# (Allow ci-dessus, regle la plus longue prioritaire).
+Disallow: /journal
+
+Sitemap: https://blamune.onrender.com/sitemap.xml
