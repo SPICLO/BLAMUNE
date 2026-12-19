@@ -176,6 +176,84 @@ html[data-taille='tres-grand'] {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* =====================================================================
+   COHERENCE MULTI-NAVIGATEURS
+   ---------------------------------------------------------------------
+   Tout ce qui suit neutralise les differences de rendu entre Chrome,
+   Edge, Firefox et Safari (desktop, iOS, Android) : controles natifs,
+   police de formulaire, autofill, ascenseurs, selection de texte.
+   ===================================================================== */
+
+/* Controles natifs (menu deroulant du <select>, case a cocher, barres de
+   defilement, surbrillance d'autofill) : sans color-scheme, un systeme en
+   theme clair impose ses widgets blancs au milieu de l'interface sombre.
+   Le theme clair du site declare l'inverse. */
+html {
+  color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html[data-theme='clair'] {
+  color-scheme: light;
+}
+
+/* Firefox applique une opacite reduite au placeholder en plus de sa
+   couleur : on force opacity: 1 pour un rendu identique aux autres. */
+#zone::placeholder,
+.auth-form input::placeholder,
+.auth-form .champ input::placeholder,
+.profil-champ::placeholder {
+  opacity: 1;
+}
+
+/* Coins natifs (iOS) et ombres internes des champs : neutralises, ce sont
+   les regles de chaque composant qui dessinent la bordure. La case a
+   cocher garde son rendu natif (accent-color suit la palette). */
+button,
+input:not([type='checkbox']):not([type='radio']),
+select,
+textarea {
+  -webkit-appearance: none;
+  appearance: none;
+}
+button::-moz-focus-inner {
+  border: 0;
+  padding: 0;
+}
+
+/* Meme famille de police pour tous les champs (Safari/iOS utilisait la
+   police systeme sur certains champs). */
+input,
+select,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+/* Autofill (Chrome/Safari/Edge/Firefox) : sans surcharge, le navigateur
+   colle un fond jaune/bleu et un texte noir. On garde le fond du theme et
+   la couleur du texte, sur tous les moteurs. */
+.auth-form input:-webkit-autofill,
+.auth-form input:-webkit-autofill:hover,
+.auth-form input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--texte);
+  -webkit-box-shadow: 0 0 0 1000px var(--fond-2) inset;
+  box-shadow: 0 0 0 1000px var(--fond-2) inset;
+  caret-color: var(--texte);
+  transition: background-color 999999s ease-out 0s;
+}
+.auth-form input:autofill {
+  background-color: var(--fond-2);
+  color: var(--texte);
+}
+
+/* Selection de texte : la meme teinte d'accent partout (bleu systeme
+   different sur Safari et Firefox). */
+::selection {
+  background: rgb(var(--accent-rgb) / 0.35);
+  color: var(--texte);
+}
+
 /* Lien d'évitement clavier (skip link) : accessible dès le premier Tab. */
 .skip-link {
   position: absolute;
@@ -199,10 +277,11 @@ body {
 
 body {
   font-family:
-    'Segoe UI',
     system-ui,
     -apple-system,
+    'Segoe UI',
     Roboto,
+    'Helvetica Neue',
     Arial,
     sans-serif;
   color: var(--texte);
@@ -281,6 +360,7 @@ input:focus-visible {
   font-weight: 700;
   font-size: 1.0625rem;
   color: #fff;
+  -webkit-user-select: none;
   user-select: none;
   transition:
     transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
@@ -638,6 +718,7 @@ input:focus-visible {
   font-size: 0.6563rem;
   color: var(--texte-faible);
   padding: 0 4px;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -3536,4 +3617,32 @@ html.theme-anim *::after {
 /* --- Console (Xbox/PS/Switch) : le scale 260vmax saccade sur GPU faible */
 html.console #themeOnde {
   display: none !important;
+}
+
+/* =====================================================================
+   SELECTEURS DE LANGUE : fleche identique sur tous les navigateurs
+   ---------------------------------------------------------------------
+   Place en fin de fichier : il doit passer APRES les regles qui posent
+   `background: var(--surface)` et `padding` en raccourci (un raccourci
+   reinitialise background-image et padding-right). Chrome, Firefox et
+   Safari dessinent chacun leur fleche native, de taille et de position
+   differentes : on la masque et on pose la meme image SVG pour tous.
+   ===================================================================== */
+#choixLangue,
+#choixLangueApp,
+#authLangue select,
+#ecranAuth #authLangue select {
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2394a3b8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.5rem center;
+  background-size: 10px 6px;
+  padding-right: 1.5rem;
+}
+html[data-theme='clair'] #choixLangue,
+html[data-theme='clair'] #choixLangueApp,
+html[data-theme='clair'] #authLangue select,
+html[data-theme='clair'] #ecranAuth #authLangue select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
