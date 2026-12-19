@@ -168,6 +168,20 @@ test('langue : le selecteur reste disponible une fois connecte', () => {
   }
 });
 
+test('creole haitien : langue par defaut et selecteurs a jour', () => {
+  const langues = lire('site/langues.js');
+  assert.ok(/ht:\s*\{/.test(langues), 'dictionnaire ht absent');
+  assert.ok(/ht:\s*'ht'/.test(langues), 'ht absent de NORMALISATION');
+  assert.ok(/return 'ht';/.test(langues), 'le creole haitien doit etre la langue par defaut');
+  const html = lire('site/index.html');
+  const selects = html.match(/<select[\s\S]*?<\/select>/g) || [];
+  assert.ok(selects.length >= 2, 'deux selecteurs de langue attendus');
+  for (const s of selects) {
+    assert.ok(s.includes('value="ht"'), 'option Kreyol absente du selecteur');
+    assert.ok(s.includes('Kreyòl ayisyen'), 'libelle Kreyol absent');
+  }
+});
+
 test('profil : le message d echec de sauvegarde est traduit', () => {
   const langues = lire('site/langues.js');
   const cle = "Certains champs n'ont pas pu etre enregistres.";
@@ -695,7 +709,7 @@ test('cache du service worker : la version suit les fichiers du site', () => {
   const sw = lire('site/sw.js');
   assert.ok(/const CACHE = 'blamune-v\d+';/.test(sw), 'nom de cache introuvable');
   assert.ok(
-    sw.includes("'blamune-v34'"),
+    sw.includes("'blamune-v35'"),
     'le cache doit etre bumpe quand style.css, app.js et index.html changent'
   );
 });

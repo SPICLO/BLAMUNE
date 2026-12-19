@@ -200,7 +200,7 @@ async function migrerSession() {
   function brancher(id) {
     var sel = document.getElementById(id);
     if (!sel) return;
-    sel.value = window.I18N ? window.I18N.get() : 'fr';
+    sel.value = window.I18N ? window.I18N.get() : 'ht';
     sel.addEventListener('change', function () {
       if (window.I18N) window.I18N.changer(sel.value);
     });

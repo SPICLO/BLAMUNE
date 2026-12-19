@@ -1,15 +1,15 @@
 // =====================================================================
-//  I18N du site (fr, en, es, ar)
+//  I18N du site (fr, en, es, ar, ht)
 // =====================================================================
-//  Le bot parle deja 4 langues ; les boutons et menus du site aussi.
+//  Le bot parle deja plusieurs langues ; les boutons et menus du site aussi.
 //  Principe VOLONTAIREMENT petit :
 //   - un dictionnaire par langue, une cle par texte de l'INTERFACE.
 //     Les NIEMES textes du chat ne traduisent pas ici : c'est le bot
 //     qui choisit sa langue (regle deja en place dans les prompts).
 //   - la cle par defaut EST la phrase francaise : t('En ligne') renvoie
 //     le texte FR si la langue n'a pas la cle (ou si le module manque).
-//  Langue choisie : localStorage 'blamune_langue', sinon la langue du
-//  navigateur (fr, en, es, ar), sinon le francais. Le choix persiste.
+//  Langue choisie : localStorage 'blamune_langue' ; sinon le creole
+//  haitien (ht), langue par defaut du site. Le choix persiste.
 //  Arabe : la direction passe a RTL (document.dir), le CSS le supporte
 //  via les proprietes sans gauche/droite.
 // =====================================================================
@@ -624,6 +624,206 @@
       'Retrouver une phrase de ton historique...': 'ابحث عن جملة من سجلك...',
       'Écris un message...': 'اكتب رسالة...',
       'Pas de resultat.': 'لا نتائج.'
+    },
+    ht: {
+      /* ecran d'authentification */
+      'Bienvenue sur BLAMUNE': 'Byenveni sou BLAMUNE',
+      'Connecte-toi pour garder ton historique et personnaliser ton experience.':
+        'Konekte pou kenbe istwa ou epi pèsonalize eksperyans ou.',
+      'Ton email': 'Imèl ou',
+      'Mot de passe': 'Modpas',
+      'Se connecter': 'Konekte',
+      'Pas encore de compte ?': 'Ou poko gen yon kont?',
+      'Creer un compte': 'Kreye yon kont',
+      'Choisis un pseudo': 'Chwazi yon non itilizatè',
+      'Choisis un mot de passe': 'Chwazi yon modpas',
+      'Creer mon compte': 'Kreye kont mwen',
+      'Deja un compte ?': 'Ou deja gen yon kont?',
+      ou: 'oswa',
+      "Continuer en tant qu'invite": 'Kontinye kòm envite',
+      "L'invite ne sauvegarde pas tes messages.": 'Mòd envite pa konsève mesaj ou yo.',
+      'Connexion reussie !': 'Koneksyon reyisi !',
+      'Connexion...': 'Koneksyon...',
+      /* header / statut */
+      'En ligne': 'An liy',
+      'Demarrage...': 'Ap demare...',
+      'Hors ligne': 'Òfliy',
+      'Reflechit...': 'Ap reflechi...',
+      'Serveur injoignable': 'Serveur pa reponn',
+      'Statut inconnu': 'Estati enkoni',
+      Rechercher: 'Chèche',
+      Notifications: 'Notifikasyon',
+      Export: 'Ekspòte',
+      Clair: 'Klè',
+      Sombre: 'Fonse',
+      Deconnexion: 'Dekonekte',
+      Quitter: 'Kite',
+      'Mode invite': 'Mòd envite',
+      'Mon profil': 'Pwofil mwen',
+      Fermer: 'Fèmen',
+      Installer: 'Enstale',
+      "Installer l'application sur cet appareil": 'Enstale aplikasyon an sou aparèy sa a',
+      'Installer BLAMUNE': 'Enstale BLAMUNE',
+      'Ouvrir dans Chrome': 'Louvri nan Chrome',
+      "Acces direct depuis ton ecran d'accueil, comme une app.":
+        'Aksè dirèk depi ekran dakèy ou, tankou yon aplikasyon.',
+      Partager: 'Pataje',
+      "Sur l'ecran d'accueil": 'Sou ekran dakèy la',
+      "Sur iPhone : bouton Partager, puis Sur l'ecran d'accueil.":
+        'Sou iPhone : bouton Pataje, epi Sou ekran dakèy la.',
+      "Dans le menu du navigateur : Installer l'application ou Ajouter a l'ecran d'accueil.":
+        'Nan meni navigatè a : Enstale aplikasyon an oswa Ajoute sou ekran dakèy la.',
+      'Application installee.': 'Aplikasyon an enstale.',
+      'Ouvre ce lien dans Chrome (Android) ou Safari (iPhone) : le navigateur integre a une application ne peut pas installer BLAMUNE.':
+        'Louvri lyen sa a nan Chrome (Android) oswa Safari (iPhone) : navigatè ki entegre nan yon aplikasyon pa ka enstale BLAMUNE.',
+      "Sur iPhone, seul Safari installe l'application : ouvre cette page dans Safari, bouton Partager, puis Sur l'ecran d'accueil.":
+        'Sou iPhone, se Safari sèlman ki enstale aplikasyon an : louvri paj sa a nan Safari, bouton Pataje, epi Sou ekran dakèy la.',
+      "Dans Chrome : menu ⋮ en haut a droite, puis Installer l'application (ou Ajouter a l'ecran d'accueil).":
+        'Nan Chrome : meni ⋮ anlè adwat, epi Enstale aplikasyon an (oswa Ajoute sou ekran dakèy la).',
+      "Dans la barre d'adresse : icone Installer, ou menu ⋮ puis Installer BLAMUNE.":
+        'Nan ba adrès la : ikòn Enstale, oswa meni ⋮ epi Enstale BLAMUNE.',
+      'Activer les notifications': 'Aktive notifikasyon yo',
+      'Notifications OK': 'Notifikasyon aktive',
+      'Notifications activees : BLAMUNE pourra t ecrire meme quand le site est ferme.':
+        'Notifikasyon aktive : BLAMUNE ka ekri w menm lè sit la fèmen.',
+      'Notifications refusees — active-les dans les reglages du site si tu changes d avis.':
+        'Notifikasyon refize — aktive yo nan paramèt sit la si w chanje lide.',
+      "Les notifications n'ont pas pu s activer sur cet appareil.":
+        'Notifikasyon yo pa t ka aktive sou aparèy sa a.',
+      /* ecran profil */
+      'Ce que BLAMUNE sait de toi': 'Sa BLAMUNE konnen sou ou',
+      Enregistrer: 'Anrejistre',
+      'Tout oublier': 'Bliye tout',
+      'Supprimer mon compte': 'Efase kont mwen',
+      'Supprimer definitivement': 'Efase nètman',
+      Annuler: 'Anile',
+      'Cette action efface definitivement ton compte, tes messages et tout ce que BLAMUNE a retenu. Elle est irreversible.':
+        'Aksyon sa a efase nètman kont ou, mesaj ou yo ak tout sa BLAMUNE te sonje. Li pa ka defèt.',
+      'Compte supprime. A bientot.': 'Kont efase. N a wè pi ta.',
+      'Suppression impossible pour le moment.': 'Pa ka efase pou kounye a.',
+      /* liens legaux (auth + profil) */
+      'En continuant, tu acceptes les': 'Lè w kontinye, ou aksepte',
+      "conditions d'utilisation": 'kondisyon itilizasyon yo',
+      'et la': 'ak',
+      'politique de confidentialité': 'politik konfidansyalite a',
+      Confidentialité: 'Konfidansyalite',
+      Cookies: 'Cookies',
+      "Conditions d'utilisation": 'Kondisyon itilizasyon yo',
+      'Profil sauvegarde.': 'Pwofil anrejistre.',
+      "Certains champs n'ont pas pu etre enregistres.": 'Kèk chan pa t ka anrejistre.',
+      'Profil oublie.': 'Pwofil bliye.',
+      /* signalement d'une reponse IA (exigence Google Play) */
+      Signaler: 'Siyale',
+      'Signaler cette reponse': 'Siyale repons sa a',
+      'Motif du signalement': 'Rezon rapò a',
+      'Contenu dangereux': 'Kontni danjere',
+      Harcelement: 'Asèlman',
+      'Fausse information': 'Fo enfòmasyon',
+      Autre: 'Lòt',
+      Envoyer: 'Voye',
+      'Signalement envoye. Merci.': 'Rapò voye. Mèsi.',
+      'Signalement impossible pour le moment.': 'Pa ka siyale pou kounye a.',
+      'Charger le profil...': 'Ap chaje pwofil la...',
+      'Rien, pour le moment. BLAMUNE apprend en te parlant.':
+        'Anyen, pou kounye a. BLAMUNE aprann lè w ap pale avè l.',
+      /* panneau profil */
+      'Aucun souvenir': 'Pa gen okenn souvni',
+      souvenir: 'souvni',
+      souvenirs: 'souvni',
+      'Mots favoris': 'Mo ou pi renmen',
+      'Aime pas': 'Sa ou pa renmen',
+      Genre: 'Sèks',
+      Reve: 'Rèv',
+      Hobby: 'Pastan',
+      Sport: 'Espò',
+      Musique: 'Mizik',
+      Nom: 'Non',
+      Prenom: 'Prenon',
+      Age: 'Laj',
+      Ville: 'Vil',
+      Metier: 'Metye',
+      Gouts: 'Sa ou renmen',
+      'Anniversaire (JJ-MM)': 'Anivèsè (JJ-MM)',
+      'Effacer tout ce que BLAMUNE a retenu de toi ?': 'Efase tout sa BLAMUNE sonje sou ou ?',
+      'Profil indisponible pour le moment.': 'Pwofil la pa disponib pou kounye a.',
+      'Oublier ce champ': 'Bliye chan sa a',
+      'Oublier ce souvenir ?': 'Bliye souvni sa a ?',
+      'Souvenir oublie.': 'Souvni bliye.',
+      'Apprendre automatiquement': 'Aprann otomatikman',
+      'BLAMUNE retient ce que tu racontes. Les consignes explicites marchent toujours.':
+        'BLAMUNE sonje sa w rakonte l. Konsèy klè yo toujou fonksyone.',
+      'Ce reglage demande un compte : une invitation n a pas de profil enregistre.':
+        'Paramèt sa a mande yon kont : yon envitasyon pa gen pwofil anrejistre.',
+      'Reglage indisponible pour le moment : reessaie dans un instant.':
+        'Paramèt la pa disponib pou kounye a : eseye ankò nan yon ti moman.',
+      'Apprentissage automatique active.': 'Aprantisaj otomatik aktive.',
+      'Apprentissage automatique coupe.': 'Aprantisaj otomatik koupe.',
+      'Reglage impossible pour le moment.': 'Pa ka chanje paramèt la pou kounye a.',
+      'Plat prefere': 'Manje ou pi renmen',
+      'Passe-temps': 'Pastan',
+      'Serie ou film': 'Seri oswa fim',
+      'Ce que tu aimes': 'Sa ou renmen',
+      'Ce que tu n aimes pas': 'Sa ou pa renmen',
+      /* panneau apparence */
+      Apparence: 'Aparans',
+      'Avatar, couleur et taille du texte': 'Avatar, koulè ak gwosè tèks la',
+      'Avatar de BLAMUNE': 'Avatar BLAMUNE',
+      'Avatar Repos': 'Avatar an repo',
+      'Avatar Anime': 'Avatar anime',
+      'Couleur d accent': 'Koulè aksan',
+      Ciel: 'Syèl',
+      Ambre: 'Ambre',
+      Rose: 'Woz',
+      Vert: 'Vèt',
+      Violet: 'Vyolèt',
+      'Taille du texte': 'Gwosè tèks la',
+      Normal: 'Nòmal',
+      Grand: 'Gran',
+      'Tres grand': 'Trè gran',
+      'Lire a voix haute': 'Li awotvwa',
+      '▶ lire': '▶ li',
+      '⏹ stop': '⏹ sispann',
+      Langue: 'Lang',
+      'Passer en mode sombre': 'Pase nan mòd fonse',
+      'Passer en mode clair': 'Pase nan mòd klè',
+      'Retirer la photo': 'Retire foto a',
+      'Envoyer une photo': 'Voye yon foto',
+      'Envoyer (Entrée)': 'Voye (Antre)',
+      "Voir ce que BLAMUNE enregistre sur toi (et l'oublier)":
+        'Gade sa BLAMUNE anrejistre sou ou (epi bliye l)',
+      "Rechercher dans l'historique": 'Chèche nan istwa ou',
+      'Recevoir les messages de BLAMUNE hors du site': 'Resevwa mesaj BLAMUNE yo deyò sit la',
+      "Exporter l'historique (fichier texte, il reste chez toi)":
+        'Ekspòte istwa ou (fichye tèks, li rete lakay ou)',
+      'Revenir au fil de la conversation': 'Tounen nan konvèsasyon an',
+      'Autres actions': 'Lòt aksyon',
+      'Mode vocal : dicter tes messages et entendre les reponses':
+        'Mòd vwa : dikte mesaj ou yo epi tande repons yo',
+      'Mode vocal': 'Mòd vwa',
+      Conversation: 'Konvèsasyon',
+      'Aller au contenu principal': 'Ale nan kontni prensipal la',
+      /* page journal.html */
+      'Journal du bot': 'Jounal bot la',
+      'Les bonnes surprises du jour': 'Bèl sipriz jounen an',
+      JournalNote:
+        'Chif sèlman : sa vizitè yo konfye bot la rete prive. Isit la nou fete kantite sa li aprann, pa kontni an.',
+      'faits appris au total': 'enfòmasyon aprann an total',
+      'appris cette semaine': 'aprann semèn sa a',
+      'messages échangés': 'mesaj echanje',
+      'réponses notées 👍/👎': 'repons evalye 👍/👎',
+      'réponses jugées bonnes': 'repons jije bon',
+      "jours d'activité": 'jou aktivite',
+      'membres inscrits': 'manm enskri',
+      'Journal indisponible pour le moment.': 'Jounal la pa disponib pou kounye a.',
+      '← Discuter avec BLAMUNE': '← Pale ak BLAMUNE',
+      Journal: 'Jounal',
+      "Voir le journal public du bot (ce qu'il apprend, en chiffres)":
+        'Gade jounal piblik bot la (sa li aprann, an chif)',
+      'Retrouver une phrase de ton historique...': 'Jwenn yon fraz nan istwa ou...',
+      'Écris un message...': 'Ekri yon mesaj...',
+      'Pas de resultat.': 'Pa gen rezilta.',
+      'Aucun message transporte avant la connexion.':
+        'Pa gen mesaj ki te transpòte anvan koneksyon an.'
     }
   };
 
@@ -631,7 +831,8 @@
     fr: 'fr',
     en: 'en',
     es: 'es',
-    ar: 'ar'
+    ar: 'ar',
+    ht: 'ht'
   };
 
   function detecter() {
@@ -640,9 +841,10 @@
       stocke = localStorage.getItem(CLE) || '';
     } catch (e) {}
     if (NORMALISATION[stocke]) return stocke;
-    var l = (navigator.language || 'fr').toLowerCase();
-    var deux = l.substring(0, 2);
-    return NORMALISATION[deux] || 'fr';
+    // Le creole haitien est la langue par defaut du site : un nouveau
+    // visiteur voit BLAMUNE en kreyol, puis peut choisir une autre langue
+    // (le choix est memorise dans localStorage et le suit).
+    return 'ht';
   }
 
   var langue = detecter();
