@@ -96,7 +96,9 @@ function requeteBrute(port, chemin, entetes) {
     // compte) en quelques secondes : sans ce plafond, il tombe en 429 au
     // 6e appel et les controles suivants passent pour des echecs.
     // Meme convention que tests/run.js.
-    RATE_ADMIN_IP: '1000'
+    RATE_ADMIN_IP: '1000',
+    // Sans URL configuree, /soutenir sert la page honnete d'attente.
+    DON_URL: ''
   });
   const srv = spawn(process.execPath, [path.join(RACINE, 'server.js')], {
     cwd: RACINE,
@@ -155,7 +157,12 @@ function requeteBrute(port, chemin, entetes) {
     ['/admin/change-mdp', 'POST', 'json', 'changement de mdp admin'],
     ['/admin', 'GET', 'html', 'panneau admin'],
     ['/admin/admin.js', 'GET', 'js', 'asset du panneau admin'],
-    ['/', 'GET', 'html', 'accueil du site'],
+    ['/', 'GET', 'html', 'vitrine publique du site'],
+    ['/app', 'GET', 'html', 'application'],
+    ['/soutenir', 'GET', 'html', 'page dons (sans URL configuree)'],
+    ['/config-public', 'GET', 'json', 'configuration publique des offres'],
+    ['/cgv', 'GET', 'html', 'conditions generales de vente'],
+    ['/mentions-legales', 'GET', 'html', 'mentions legales'],
     ['/confidentialite', 'GET', 'html', 'politique de confidentialite (URL propre)'],
     ['/conditions', 'GET', 'html', 'conditions d utilisation (URL propre)'],
     ['/cookies', 'GET', 'html', 'politique cookies (URL propre)'],
@@ -546,6 +553,12 @@ function requeteBrute(port, chemin, entetes) {
     verifP(
       p0.apprentissage === true && p0.modifiable === true,
       'preferences : defaut actif et modifiable'
+    );
+    verifP(
+      typeof p0.capTokensJour === 'number' &&
+        p0.capTokensJour > 0 &&
+        typeof p0.tokensJour === 'number',
+      'preferences : plafond et consommation de tokens exposes'
     );
 
     const rOff = await poster('/preferences', { apprentissage: '0' }, hUtilisateur);

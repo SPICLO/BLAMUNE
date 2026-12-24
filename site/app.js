@@ -496,6 +496,7 @@ function afficherAuth() {
   var boite = document.querySelector('.auth-box');
   var login = document.getElementById('authFormLogin');
   var reg = document.getElementById('authFormRegister');
+  var forgot = document.getElementById('authFormForgot');
   if (boite) boite.classList.remove('large');
   // Masquage par la classe .cache (display:none !important), pas par un
   // style inline : depuis la suppression des styles inline (CSP), un
@@ -504,6 +505,10 @@ function afficherAuth() {
   if (reg) {
     reg.classList.add('cache');
     reg.style.display = '';
+  }
+  if (forgot) {
+    forgot.classList.add('cache');
+    forgot.style.display = '';
   }
   if (login) {
     login.classList.remove('cache');
@@ -642,6 +647,61 @@ async function authLogin() {
   btnLogin.disabled = false;
   btnLogin.textContent = 'Se connecter';
   authEnCours = false;
+}
+
+async function authForgotPassword() {
+  if (authEnCours) return;
+  var emailEl = document.getElementById('authEmailForgot');
+  var errEl = document.getElementById('authErrForgot');
+  var btn = document.getElementById('btnForgot');
+  if (!emailEl || !errEl || !btn) return;
+  var email = emailEl.value.trim();
+  errEl.textContent = '';
+  if (email.indexOf('@') < 1) {
+    marquerChamp(emailEl, false, true);
+    errEl.textContent = 'Entre une adresse email valide.';
+    majEchec(true);
+    return;
+  }
+  authEnCours = true;
+  btn.disabled = true;
+  errEl.textContent = 'Envoi...';
+  try {
+    var r = await fetch('/mdp-oublie', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'email=' + encodeURIComponent(email)
+    });
+    var j = await r.json().catch(function () {
+      return { ok: false, message: 'Reponse du serveur illisible.' };
+    });
+    errEl.textContent = j.message || (j.ok ? 'Lien envoye.' : 'Erreur.');
+    majEchec(!j.ok);
+  } catch (e) {
+    errEl.textContent = 'Serveur injoignable.';
+    majEchec(true);
+  }
+  btn.disabled = false;
+  authEnCours = false;
+}
+
+function afficherFormForgot(oui) {
+  var login = document.getElementById('authFormLogin');
+  var reg = document.getElementById('authFormRegister');
+  var forgot = document.getElementById('authFormForgot');
+  if (!login || !forgot) return;
+  var boite = document.querySelector('.auth-box');
+  if (boite) boite.classList.remove('large');
+  if (oui) {
+    login.classList.add('cache');
+    if (reg) reg.classList.add('cache');
+    forgot.classList.remove('cache');
+    var champ = document.getElementById('authEmailForgot');
+    if (champ) champ.focus();
+  } else {
+    forgot.classList.add('cache');
+    login.classList.remove('cache');
+  }
 }
 
 async function authInvite() {
@@ -879,6 +939,28 @@ function initAuth() {
       e.preventDefault();
       basculerForm('login');
     };
+  }
+  var authShowForgot = document.getElementById('authShowForgot');
+  var authShowForgotBack = document.getElementById('authShowForgotBack');
+  var btnForgot = document.getElementById('btnForgot');
+  if (authShowForgot) {
+    authShowForgot.onclick = function (e) {
+      e.preventDefault();
+      afficherFormForgot(true);
+    };
+  }
+  if (authShowForgotBack) {
+    authShowForgotBack.onclick = function (e) {
+      e.preventDefault();
+      afficherFormForgot(false);
+    };
+  }
+  if (btnForgot) btnForgot.onclick = authForgotPassword;
+  var authEmailForgot = document.getElementById('authEmailForgot');
+  if (authEmailForgot) {
+    authEmailForgot.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') authForgotPassword();
+    });
   }
 
   if (authMdp) {
@@ -2138,6 +2220,76 @@ async function chargerPreferences() {
     if (note) note.classList.toggle('cache', !sansCompte);
     var err = document.getElementById('profilApprentissageErreur');
     if (err) err.classList.add('cache');
+    var planEl = document.getElementById('profilPlan');
+    if (planEl && j && j.modifiable) {
+      var estPlus = j.plan === 'pro';
+      var detailsPlan = [];
+      if (j.capJour) detailsPlan.push(j.capJour + ' messages / jour');
+      if (j.capTokensJour != null) {
+        detailsPlan.push(
+          Math.round(Number(j.tokensJour) || 0).toLocaleString('fr-FR') +
+            ' / ' +
+            Number(j.capTokensJour).toLocaleString('fr-FR') +
+            ' tokens aujourd hui'
+        );
+      }
+      if (j.planExpire) detailsPlan.push('jusqu au ' + String(j.planExpire).slice(0, 10));
+      detailsPlan.push(j.emailVerifie ? 'email verifie' : 'email non verifie');
+      planEl.textContent = '';
+      if (estPlus) {
+        var badgePlus = document.createElement('span');
+        badgePlus.className = 'profil-badge-plus';
+        badgePlus.textContent = 'BLAMUNE Plus';
+        planEl.appendChild(badgePlus);
+        planEl.appendChild(document.createTextNode(' · '));
+      } else {
+        planEl.appendChild(document.createTextNode('Plan Gratuit · '));
+      }
+      planEl.appendChild(document.createTextNode(detailsPlan.join(' · ')));
+      planEl.classList.remove('cache');
+    }
+    // Offre BLAMUNE Plus : liens Payment Link Stripe connus via /config-public.
+    // client_reference_id porte l'uid et la duree pour le webhook.
+    var plusEl = document.getElementById('profilPlus');
+    if (plusEl && j && j.modifiable) {
+      var cp = null;
+      try {
+        var rp = await fetch('/config-public');
+        if (rp.ok) cp = await rp.json();
+      } catch (e) {}
+      var urlPlus = function (base, suffixe) {
+        if (!base) return '';
+        return (
+          base +
+          (base.indexOf('?') >= 0 ? '&' : '?') +
+          'client_reference_id=' +
+          encodeURIComponent(uid + suffixe)
+        );
+      };
+      var urlM = cp ? urlPlus(cp.plusMensuelUrl, '-mo') : '';
+      var urlA = cp ? urlPlus(cp.plusAnnuelUrl, '-an') : '';
+      var lm = document.getElementById('lienPlusMensuel');
+      var la = document.getElementById('lienPlusAnnuel');
+      var sep = document.getElementById('sepPlusAnnuel');
+      if (j.plan !== 'pro' && (urlM || urlA)) {
+        if (lm) {
+          if (urlM) {
+            lm.href = urlM;
+            lm.classList.remove('cache');
+          } else lm.classList.add('cache');
+        }
+        if (la) {
+          if (urlA) {
+            la.href = urlA;
+            la.classList.remove('cache');
+          } else la.classList.add('cache');
+        }
+        if (sep) sep.classList.toggle('cache', !(urlM && urlA));
+        plusEl.classList.remove('cache');
+      } else {
+        plusEl.classList.add('cache');
+      }
+    }
   } catch (e) {
     // Panne reseau ou quota : on ne sait pas si le compte existe, donc on ne
     // reprend PAS le message « il faut un compte » (il serait faux pour un
@@ -3688,6 +3840,13 @@ window.addEventListener('load', async function () {
     await migrerSession();
   } catch (e) {}
   initAuth();
+  try {
+    var params = new window.URLSearchParams(window.location.search);
+    if (params.get('email') === 'verifie') afficherToastDeco('Adresse email verifiee.', 'ok');
+    else if (params.get('email') === 'invalide') {
+      afficherToastDeco('Lien de verification invalide ou expire.');
+    }
+  } catch (e) {}
   // En application native, les assets sont deja locaux : pas de service
   // worker (les schemes capacitor:// ne l'autorisent pas sur iOS).
   if ('serviceWorker' in navigator && !estApplicationNative()) {

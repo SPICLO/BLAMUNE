@@ -5,7 +5,7 @@
   "id": "/",
   "lang": "fr",
   "scope": "/",
-  "start_url": "/",
+  "start_url": "/app",
   "display": "standalone",
   "background_color": "#0b1020",
   "theme_color": "#0b1020",

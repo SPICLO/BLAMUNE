@@ -50,7 +50,7 @@ test('lireJson laisse remonter une vraie corruption', () => {
   assert.throws(() => lireJson(f));
 });
 
-test('ecrireJson ecrit sans BOM et relit a l\'identique', () => {
+test("ecrireJson ecrit sans BOM et relit a l'identique", () => {
   const d = dossierTemporaire();
   const f = path.join(d, 'ecrit.json');
   ecrireJson(f, { a: 1, b: ['x'] });

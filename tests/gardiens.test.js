@@ -266,7 +266,10 @@ test('cache reponses : hit sans modele, non-cacheables exclus, reponse nommee ja
     'guillemet non referme : pas de cache'
   );
   assert.strictEqual(
-    cache.retenir(k1, 'Une phrase longue mais sans point final qui reste neanmoins tout a fait lisible'),
+    cache.retenir(
+      k1,
+      'Une phrase longue mais sans point final qui reste neanmoins tout a fait lisible'
+    ),
     true,
     'texte long sans point final : style, pas coupure'
   );

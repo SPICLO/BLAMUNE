@@ -1,0 +1,181 @@
+/* Page vitrine publique de BLAMUNE (reutilise les variables de legal.css). */
+
+.vitrine-page {
+  max-width: 68rem;
+}
+
+.vitrine-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 1.6rem;
+  align-items: center;
+  padding: 1rem 0 0.5rem;
+}
+
+.vitrine-kicker {
+  margin: 0 0 0.5rem;
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.vitrine-hero h1 {
+  font-size: clamp(2rem, 6vw, 3.1rem);
+  margin: 0 0 0.7rem;
+}
+
+.vitrine-pitch {
+  font-size: 1.06rem;
+  max-width: 34rem;
+}
+
+.vitrine-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin: 1.2rem 0 0.9rem;
+}
+
+.vitrine-cta {
+  display: inline-block;
+  padding: 0.7rem 1.15rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #04121f;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.vitrine-cta:hover {
+  filter: brightness(1.08);
+}
+
+.vitrine-cta--secondaire {
+  background: transparent;
+  color: var(--texte);
+  border: 1px solid var(--bordure);
+}
+
+.vitrine-lien {
+  color: var(--texte-doux);
+  font-size: 0.95rem;
+}
+
+.vitrine-note {
+  color: var(--texte-faible);
+  font-size: 0.88rem;
+}
+
+.vitrine-apercu {
+  padding: 0.9rem;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: var(--surface);
+}
+
+.vitrine-apercu-titre {
+  margin: 0 0 0.6rem;
+  color: var(--texte-faible);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.vitrine-bulle {
+  margin: 0.45rem 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 14px;
+  font-size: 0.88rem;
+  max-width: 90%;
+}
+
+.vitrine-bulle--bot {
+  background: var(--fond-2);
+  color: var(--texte);
+  border: 1px solid var(--bordure);
+}
+
+.vitrine-bulle--moi {
+  margin-left: auto;
+  background: var(--accent);
+  color: #04121f;
+}
+
+.vitrine-section {
+  margin-top: 2.6rem;
+}
+
+.vitrine-section h2 {
+  margin-top: 0;
+}
+
+.vitrine-atouts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.6rem 1.4rem;
+  padding-left: 1.1rem;
+}
+
+.vitrine-offres {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.vitrine-offre {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1.1rem;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: var(--surface);
+}
+
+.vitrine-offre--plus {
+  border-color: var(--accent);
+}
+
+.vitrine-offre h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--texte);
+}
+
+.vitrine-prix {
+  margin: 0;
+  color: var(--texte);
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.vitrine-prix span {
+  display: inline-block;
+  color: var(--texte-faible);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.vitrine-offre ul {
+  flex: 1;
+  margin: 0.4rem 0 0.8rem;
+}
+
+.vitrine-offre .vitrine-cta {
+  align-self: flex-start;
+}
+
+.vitrine-pied {
+  max-width: 68rem;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+}
+
+@media (max-width: 760px) {
+  .vitrine-hero {
+    grid-template-columns: 1fr;
+  }
+}

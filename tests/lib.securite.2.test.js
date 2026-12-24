@@ -1,8 +1,9 @@
-﻿const test = require('node:test');
+﻿'use strict';
+
+const test = require('node:test');
 // ====================================================================
 //  Tests unitaires : lib/securite.js (partie 2)
 // ====================================================================
-('use strict');
 
 const assert = require('node:assert/strict');
 const {
@@ -89,6 +90,8 @@ test('appliquerEnTetesSecurite: ajoute les en-tetes de securite', () => {
   assert.ok(res.headers['X-Content-Type-Options']);
   assert.ok(res.headers['Strict-Transport-Security']);
   assert.ok(res.headers['Content-Security-Policy']);
+  assert.ok(!res.headers['Content-Security-Policy'].includes('unsafe-inline'));
+  assert.ok(res.headers['Content-Security-Policy'].includes("default-src 'self'"));
 });
 
 // ------------------------------------------------------------------
@@ -128,14 +131,16 @@ test('limiterRoute: retourne les limites par defaut pour les routes inconnues', 
 // ------------------------------------------------------------------
 // 5. hashMdpScrypt() et verifierMdpScrypt()
 // ------------------------------------------------------------------
-test('hashMdpScrypt: crÃ©e un hash avec sel + hache', () => {
+test('hashMdpScrypt: cree un hash au format scrypt$N$r$p$hash', () => {
   const sel = genererJeton(16);
   const hash = hashMdpScrypt('monMotDePasse123', sel);
-  assert.ok(hash.includes(':'));
-  const parts = hash.split(':');
-  assert.equal(parts.length, 2);
-  assert.equal(parts[0].length, 32); // 16 bytes hex
-  assert.ok(parts[1].length > 0);
+  const parts = hash.split('$');
+  assert.equal(parts.length, 5);
+  assert.equal(parts[0], 'scrypt');
+  assert.equal(parts[1], '16384');
+  assert.equal(parts[2], '8');
+  assert.equal(parts[3], '1');
+  assert.equal(parts[4].length, 128);
 });
 
 test('hashMdpScrypt: le hash est different pour le meme mot de passe', () => {
@@ -149,18 +154,19 @@ test('hashMdpScrypt: le hash est different pour le meme mot de passe', () => {
 test('hashMdpScrypt: verifie un mot de passe correct', () => {
   const sel = 'a'.repeat(16);
   const hash = hashMdpScrypt('monMdp123', sel);
-  assert.ok(verifierMdpScrypt('monMdp123', hash));
+  assert.ok(verifierMdpScrypt('monMdp123', sel, hash));
 });
 
 test('hashMdpScrypt: refuse un mot de passe incorrect', () => {
   const sel = 'a'.repeat(16);
   const hash = hashMdpScrypt('monMdp123', sel);
-  assert.ok(!verifierMdpScrypt('mauvaisMdp', hash));
+  assert.ok(!verifierMdpScrypt('mauvaisMdp', sel, hash));
 });
 
 test('hashMdpScrypt: refuse un hash malforme', () => {
-  assert.ok(!verifierMdpScrypt('password', 'invalide'));
-  assert.ok(!verifierMdpScrypt('password', 'no-colon-here'));
+  assert.ok(!verifierMdpScrypt('password', 'sel', 'invalide'));
+  assert.ok(!verifierMdpScrypt('password', 'sel', 'scrypt$16384$8$1$zz'));
+  assert.ok(!verifierMdpScrypt('password', 'sel', 'scrypt$0$8$1$' + 'a'.repeat(128)));
 });
 
 // ------------------------------------------------------------------

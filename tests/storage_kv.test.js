@@ -127,6 +127,41 @@ test('KV : lecture puis ecriture aller-retour', async () => {
   }
 });
 
+test('KV : etat journalier de tokens aller-retour', async () => {
+  const s = fauxServeur();
+  const url = await s.url;
+  const { storage, restaurer } = chargerStorage({
+    CF_KV_ACCOUNT_ID: 'acc123',
+    CF_KV_NAMESPACE_ID: 'ns456',
+    CF_KV_API_TOKEN: 'jeton',
+    CF_KV_API_URL: url
+  });
+  const etat = { u1: { jour: 20771, entree: 120, sortie: 30, cache: 5, appels: 2 } };
+  try {
+    assert.equal(await storage.initialiser(), false);
+    storage.setTokensJour(etat);
+    await storage.sauvegarderFinale();
+    const recu = JSON.parse(s.etat.valeur);
+    assert.deepEqual(recu.tokensJour, etat);
+    const st2 = chargerStorage({
+      CF_KV_ACCOUNT_ID: 'acc123',
+      CF_KV_NAMESPACE_ID: 'ns456',
+      CF_KV_API_TOKEN: 'jeton',
+      CF_KV_API_URL: url
+    });
+    try {
+      assert.equal(await st2.storage.initialiser(), true);
+      assert.deepEqual(st2.storage.getTokensJour(), etat);
+      st2.storage.setTokensJour({});
+      assert.deepEqual(st2.storage.getTokensJour(), {});
+    } finally {
+      st2.restaurer();
+    }
+  } finally {
+    restaurer();
+  }
+});
+
 test('KV : sauvegarde jamais d un disque vide avant restauration', async () => {
   // Serveur qui REFUSE toujours de servir une valeur (reponse 200 vide) :
   // la lecture "reussit" mais ne rend rien d'exploitable... cas limite

@@ -10,12 +10,7 @@
 // Les TROIS variables ensemble activent le cloud ; sans elles, le mode
 // est local (donnees perdues au redeploiement Render : disque ephemere).
 //
-// Note : l'ancien backend JSONBin.io a ete retire. Son plan gratuit
-// plafonnait le bin a 100 Ko — le snapshot complet grossit a chaque
-// message, le bin saturait, les PUT recevaient un 403 et toute la
-// chaine de decouverte de bins (listing, .bin-id, reprise auto) servait
-// a pallier une limite structurelle. Cloudflare KV : 1 Go gratuit,
-// valeurs jusqu'a 25 Mo — des annees de marge, une seule cle.
+// Cloudflare KV : 1 Go gratuit, valeurs jusqu'a 25 Mo, une seule cle.
 
 const https = require('https');
 const http = require('http');
@@ -47,6 +42,7 @@ let data = {
   comptes: {},
   historiques: {},
   memories: {},
+  tokensJour: {},
   sauvegarde: null
 };
 
@@ -243,7 +239,14 @@ async function chargerDuCloud() {
     const rec = JSON.parse(brut);
     if (rec && typeof rec === 'object' && !Array.isArray(rec)) {
       data = Object.assign(
-        { application: 'blamune', comptes: {}, historiques: {}, memories: {}, sauvegarde: null },
+        {
+          application: 'blamune',
+          comptes: {},
+          historiques: {},
+          memories: {},
+          tokensJour: {},
+          sauvegarde: null
+        },
         rec
       );
       data.application = 'blamune';
@@ -304,6 +307,14 @@ function setMemoire(uid, memo) {
   planifierSauvegarde();
 }
 
+function getTokensJour() {
+  return data.tokensJour || {};
+}
+function setTokensJour(etat) {
+  data.tokensJour = etat && typeof etat === 'object' ? etat : {};
+  planifierSauvegarde();
+}
+
 /**
  * Supprime dans le cloud tout ce qui appartient a un utilisateur :
  * ses historiques (cles "uid_mode" ; le uid ne contient jamais de
@@ -322,6 +333,7 @@ function supprimerTout(uid) {
     if (cle.indexOf(prefixe) === 0) delete data.historiques[cle];
   }
   delete data.memories[uid];
+  if (data.tokensJour) delete data.tokensJour[uid];
   if (data.sauvegarde && data.sauvegarde.fichiers) {
     const d = 'users/' + uid + '/';
     for (const cle of Object.keys(data.sauvegarde.fichiers)) {
@@ -353,6 +365,8 @@ module.exports = {
   setHistorique,
   getMemoire,
   setMemoire,
+  getTokensJour,
+  setTokensJour,
   supprimerTout,
   sauvegarderTout,
   sauvegarderFinale,

@@ -15,7 +15,11 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { sequencerExtraction } = require('../lib/routes/send');
+const {
+  sequencerExtraction,
+  purgerAutoWeb,
+  AUTO_WEB_REFROIDISSEMENT_MS
+} = require('../lib/routes/send');
 
 test('extraction : attend la fin du resume en cours', async () => {
   const ordre = [];
@@ -107,4 +111,17 @@ test('extraction : reporterTache en veille (eco) ne lance rien', async () => {
     }
   });
   assert.equal(appele, false, 'une tache suspendue ne part pas');
+});
+
+test('recherche web auto : les uid inactifs sont balayes', () => {
+  const maintenant = 1700000000000;
+  const memoire = {
+    oublie: maintenant - AUTO_WEB_REFROIDISSEMENT_MS - 1,
+    actif: maintenant - 1000,
+    limite: maintenant - AUTO_WEB_REFROIDISSEMENT_MS
+  };
+  purgerAutoWeb(memoire, maintenant);
+  assert.equal('oublie' in memoire, false, 'entree au-dela du refroidissement supprimee');
+  assert.equal(memoire.actif, maintenant - 1000);
+  assert.equal(memoire.limite, maintenant - AUTO_WEB_REFROIDISSEMENT_MS);
 });

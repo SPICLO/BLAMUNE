@@ -232,7 +232,18 @@
       'Retrouver une phrase de ton historique...': 'Find a sentence from your history...',
       'Écris un message...': 'Write a message...',
       'Pas de resultat.': 'No result.',
-      'Aucun message transporte avant la connexion.': ''
+      'Aucun message transporte avant la connexion.': '',
+      'Mot de passe oublie ?': 'Forgot password?',
+      'Entre ton email : un lien de reinitialisation te sera envoye.':
+        'Enter your email: a reset link will be sent to you.',
+      'Envoyer le lien': 'Send link',
+      'Retour a la connexion': 'Back to login',
+      CGV: 'Terms of Sale',
+      'Mentions légales': 'Legal notice',
+      'Soutenir BLAMUNE': 'Support BLAMUNE',
+      'gratuit, dons facultatifs': 'free, donations optional',
+      'Passer à BLAMUNE Plus': 'Get BLAMUNE Plus',
+      'Offre annuelle': 'Annual plan'
     },
     es: {
       'Bienvenue sur BLAMUNE': 'Bienvenido a BLAMUNE',
@@ -429,7 +440,18 @@
         'Ver el diario publico del bot (lo que aprende, en cifras)',
       'Retrouver une phrase de ton historique...': 'Encuentra una frase de tu historial...',
       'Écris un message...': 'Escribe un mensaje...',
-      'Pas de resultat.': 'Sin resultados.'
+      'Pas de resultat.': 'Sin resultados.',
+      'Mot de passe oublie ?': '¿Olvidaste tu contraseña?',
+      'Entre ton email : un lien de reinitialisation te sera envoye.':
+        'Escribe tu correo: te enviaremos un enlace de restablecimiento.',
+      'Envoyer le lien': 'Enviar enlace',
+      'Retour a la connexion': 'Volver al inicio de sesion',
+      CGV: 'Condiciones de venta',
+      'Mentions légales': 'Aviso legal',
+      'Soutenir BLAMUNE': 'Apoyar BLAMUNE',
+      'gratuit, dons facultatifs': 'gratis, donaciones opcionales',
+      'Passer à BLAMUNE Plus': 'Pasar a BLAMUNE Plus',
+      'Offre annuelle': 'Plan anual'
     },
     ar: {
       'Bienvenue sur BLAMUNE': 'مرحبا بك في BLAMUNE',
@@ -623,7 +645,18 @@
         'شاهد سجل البوت العام (ما يتعلمه، بالأرقام)',
       'Retrouver une phrase de ton historique...': 'ابحث عن جملة من سجلك...',
       'Écris un message...': 'اكتب رسالة...',
-      'Pas de resultat.': 'لا نتائج.'
+      'Pas de resultat.': 'لا نتائج.',
+      'Mot de passe oublie ?': 'نسيت كلمة المرور؟',
+      'Entre ton email : un lien de reinitialisation te sera envoye.':
+        'أدخل بريدك الإلكتروني: سيتم إرسال رابط إعادة التعيين إليك.',
+      'Envoyer le lien': 'إرسال الرابط',
+      'Retour a la connexion': 'العودة إلى تسجيل الدخول',
+      CGV: 'شروط البيع',
+      'Mentions légales': 'الإشعارات القانونية',
+      'Soutenir BLAMUNE': 'ادعم BLAMUNE',
+      'gratuit, dons facultatifs': 'مجاني، التبرعات اختيارية',
+      'Passer à BLAMUNE Plus': 'انتقل إلى BLAMUNE Plus',
+      'Offre annuelle': 'الخطة السنوية'
     },
     ht: {
       /* ecran d'authentification */
@@ -823,7 +856,18 @@
       'Écris un message...': 'Ekri yon mesaj...',
       'Pas de resultat.': 'Pa gen rezilta.',
       'Aucun message transporte avant la connexion.':
-        'Pa gen mesaj ki te transpòte anvan koneksyon an.'
+        'Pa gen mesaj ki te transpòte anvan koneksyon an.',
+      'Mot de passe oublie ?': 'Ou bliye modpas?',
+      'Entre ton email : un lien de reinitialisation te sera envoye.':
+        'Mete imèl ou: y ap voye yon lyen pou reinitialiser modpas ou.',
+      'Envoyer le lien': 'Voye lyen an',
+      'Retour a la connexion': 'Tounen nan koneksyon',
+      CGV: 'Kondisyon vant yo',
+      'Mentions légales': 'Enfòmasyon legal yo',
+      'Soutenir BLAMUNE': 'Sipòte BLAMUNE',
+      'gratuit, dons facultatifs': 'gratis, don esopsyonèl',
+      'Passer à BLAMUNE Plus': 'Pase nan BLAMUNE Plus',
+      'Offre annuelle': 'Òf anyèl la'
     }
   };
 

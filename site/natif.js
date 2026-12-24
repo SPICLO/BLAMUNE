@@ -33,9 +33,14 @@
   // de l'application ne tombe pas sur une page blanche. Le site web garde
   // ses URLs propres, la page n'etant reecrite que dans la WebView.
   var CARTE_LEGALE = {
+    '/app': '/index.html',
+    '/soutenir': '/soutenir.html',
     '/confidentialite': '/confidentialite.html',
     '/conditions': '/conditions.html',
     '/cookies': '/cookies.html',
+    '/mentions-legales': '/mentions-legales.html',
+    '/cgv': '/cgv.html',
+    '/reset-mdp': '/reinitialiser.html',
     '/supprimer-compte': '/supprimer-compte.html'
   };
   var liens = document.querySelectorAll('a[href]');

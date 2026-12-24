@@ -2,7 +2,7 @@
 //
 // Remplace le fichier plat savoir.txt comme source de verite. Le fichier
 // reste un EXPORT (pour git, pour le bot Windows local et pour la
-// sauvegarde JSONBin), mais plus l'endroit ou l'on ecrit.
+// sauvegarde cloud KV), mais plus l'endroit ou l'on ecrit.
 //
 // Pourquoi SQLite : plusieurs visiteurs apprennent en meme temps. Avec un
 // fichier texte, deux requetes concurrentes se l/ecrasaient mutuellement et

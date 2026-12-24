@@ -142,7 +142,7 @@ n'est pas à la bonne signature (`_signature`).
 
 Or :
 
-- `cache_embeddings.json` n'est **pas** inclus dans la sauvegarde JSONBin
+- `cache_embeddings.json` n'était **pas** inclus dans la sauvegarde cloud KV
   (vérifié : `creerSauvegarde()` ne le liste pas). Après une perte de
   l'instance Render, **tout est re-calculé** ;
 - les embeddings échoués (`loggerErreur('embeddings lot:…')`) ne remontent
@@ -152,9 +152,9 @@ Or :
 
 1. Inclure `cache_embeddings.json` (ou un dérivé compressé) dans
    `creerSauvegarde()` **uniquement s'il existe et s'il fait < plafond**
-   (par ex. 5 Mo après gzip). Aujourd'hui le payload JSONBin dépasse déjà
-   100 Ko : il faut vérifier que ce fichier ne pousse pas au-delà de 10 Mo
-   sur Pro.
+   (par ex. 5 Mo après gzip). Aujourd'hui le payload du stockage cloud doit
+   rester sous le plafond du fournisseur (25 Mo par valeur KV) : vérifier que
+   ce fichier ne pousse pas au-delà.
 2. Exposer dans `/health` : `{embeddings: {total, indexes, enAttente, echecs}}`.
 3. Si `QDRANT_EMBED` n'est pas défini (hachage local 256 d), documenter
    clairement dans le `/admin` **quel mode est actif** : aujourd'hui il faut

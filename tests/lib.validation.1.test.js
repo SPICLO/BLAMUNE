@@ -1,9 +1,9 @@
-﻿const test = require('node:test');
+﻿'use strict';
+
+const test = require('node:test');
 // ====================================================================
 //  Tests unitaires : lib/validation.js (partie 1)
 // ====================================================================
-
-('use strict');
 
 const assert = require('node:assert/strict');
 const { validerSend, validerUid, TAILLE_MAX_MESSAGE } = require('../lib/validation');

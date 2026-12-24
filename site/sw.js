@@ -1,8 +1,11 @@
 // BLAMUNE Service Worker - offline cache + notifications push
-const CACHE = 'blamune-v35';
+const CACHE = 'blamune-v37';
 const ASSETS = [
   '/',
+  '/app',
   '/index.html',
+  '/vitrine.css',
+  '/soutenir.html',
   '/style.css',
   '/app.js',
   '/ia-secours.js',
@@ -13,6 +16,8 @@ const ASSETS = [
   '/confidentialite',
   '/conditions',
   '/cookies',
+  '/mentions-legales',
+  '/cgv',
   '/supprimer-compte',
   '/legal.css',
   '/legal.js',
@@ -51,6 +56,9 @@ self.addEventListener('fetch', (e) => {
     url.pathname.startsWith('/mode') ||
     url.pathname.startsWith('/register') ||
     url.pathname.startsWith('/login') ||
+    url.pathname.startsWith('/mdp-oublie') ||
+    url.pathname.startsWith('/reset-mdp') ||
+    url.pathname.startsWith('/verifier-email') ||
     url.pathname.startsWith('/invite') ||
     url.pathname.startsWith('/logout') ||
     url.pathname.startsWith('/profil') ||
@@ -62,6 +70,9 @@ self.addEventListener('fetch', (e) => {
     url.pathname.startsWith('/proactif') ||
     url.pathname.startsWith('/connexions') ||
     url.pathname.startsWith('/config-api') ||
+    url.pathname === '/config-public' ||
+    url.pathname.startsWith('/stripe') ||
+    url.pathname === '/soutenir' ||
     url.pathname.startsWith('/tous-les-messages')
   ) {
     return;
@@ -115,7 +126,7 @@ self.addEventListener('push', (e) => {
       icon: '/icon-192.png',
       badge: '/icon-192.png',
       tag: 'blamune',
-      data: { url: contenu.url || '/' }
+      data: { url: contenu.url || '/app' }
     })
   );
 });

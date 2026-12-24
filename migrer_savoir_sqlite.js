@@ -5,7 +5,7 @@
 //   node migrer_savoir_sqlite.js --rapport  # montre l'etat sans ecrire
 //
 // Le fichier savoir.txt reste l'export lisible (git, bot Windows local,
-// sauvegarde JSONBin) : il est regenere depuis la base, jamais lu comme
+// sauvegarde cloud KV) : il est regenere depuis la base, jamais lu comme
 // source de verite par le serveur.
 const fs = require('fs');
 const path = require('path');

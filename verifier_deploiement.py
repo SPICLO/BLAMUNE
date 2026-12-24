@@ -51,7 +51,7 @@ check("pas de disque persistant (reserve aux plans payants)",
       "un bloc disk: ferait echouer le plan free")
 
 # La persistance est assuree par Cloudflare KV (storage.js) depuis le retrait
-# de JSONBin. Les trois variables doivent etre declarees en sync: false : sans
+# de stockage cloud. Les trois variables doivent etre declarees en sync: false : sans
 # elles, comptes / memoires / savoir appris sont perdus a chaque redeloiement.
 for cle_kv in ("CF_KV_ACCOUNT_ID", "CF_KV_NAMESPACE_ID", "CF_KV_API_TOKEN"):
     check(f"{cle_kv} declaree en sync: false",
@@ -99,7 +99,7 @@ check(".env.example documente ADMIN_MDP",
       "ADMIN_MDP" in open(".env.example", encoding="utf-8").read())
 
 # cherche une vraie cle API commitee
-pattes = [r'sk-[A-Za-z0-9]{20,}', r'AIza[0-9A-Za-z_\-]{25,}', r'master\.jsonbin\.io']
+pattes = [r'sk-[A-Za-z0-9]{20,}', r'AIza[0-9A-Za-z_\-]{25,}']
 trouve = False
 for root, dirs, files in os.walk(P):
     dirs[:] = [d for d in dirs if d not in ("node_modules", ".git", "backups")]
@@ -325,9 +325,10 @@ cloudmd = open("CLOUD.md", encoding="utf-8").read()
 check("README tranche le statut des serveurs PowerShell (miroir local)",
       "miroir local" in readme and "serveur_bot.ps1" in readme,
       "sans ecrit, on rouvre chaque mois le sujet de la suppression")
-check("CLOUD.md documente les plafonds JSONBin (100 Ko / 10 000 requetes)",
-      "100 Ko" in cloudmd and "10 000" in cloudmd and "15 $" in cloudmd,
-      "le payload de sauvegarde depasse le plafond gratuit : le plan Pro est un prerequis")
+check("CLOUD.md documente la persistance Cloudflare KV et les couts reels",
+      "CF_KV_ACCOUNT_ID" in cloudmd and "Cloudflare KV" in cloudmd
+      and "Starter" in cloudmd and "Capacité et coûts" in cloudmd,
+      "la persistance et les couts (Render Starter ~7 $/mois, quotas IA) doivent rester documentes")
 
 # Hote du bot : la variable BLAMUNE_HOTE permet de poster ailleurs que sur
 # l'instance de production (instance de test, auto-hebergement d'un tiers).

@@ -90,9 +90,14 @@
       !window.location.port);
   if (natif) {
     var CARTE_LEGALE = {
+      '/app': '/index.html',
+      '/soutenir': '/soutenir.html',
       '/confidentialite': '/confidentialite.html',
       '/conditions': '/conditions.html',
       '/cookies': '/cookies.html',
+      '/mentions-legales': '/mentions-legales.html',
+      '/cgv': '/cgv.html',
+      '/reset-mdp': '/reinitialiser.html',
       '/supprimer-compte': '/supprimer-compte.html'
     };
     var liensLegaux = document.querySelectorAll('a[href]');

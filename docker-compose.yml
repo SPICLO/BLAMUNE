@@ -148,9 +148,6 @@ services:
       RATE_SEND_UID: '${RATE_SEND_UID:-20}'
       ADMIN_PSEUDO: '${ADMIN_PSEUDO:-admin}'
 
-      # --- Persistance cloud (a definir si besoin) ---
-      JSONBIN_API_KEY: '${JSONBIN_API_KEY:-}'
-      JSONBIN_BIN_ID: '${JSONBIN_BIN_ID:-}'
     volumes:
       - server_data:/app
       # Export du savoir partage avec le bot (lecture seule pour le bot).

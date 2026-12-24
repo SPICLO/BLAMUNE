@@ -90,8 +90,9 @@ API_PROVIDER=ollama
 API_URL=http://ollama:11434/v1
 API_MODEL=qwen2.5:3b
 BOT_SERVICE_URL=http://bot:8090
-JSONBIN_API_KEY=...
-JSONBIN_BIN_ID=...
+CF_KV_ACCOUNT_ID=...
+CF_KV_NAMESPACE_ID=...
+CF_KV_API_TOKEN=...
 ```
 
 ---
@@ -169,7 +170,7 @@ Le bot Windows local pousse ses connaissances vers `/savoir` (route
 - Les deux conteneurs tournent en **utilisateur non-root** (`node` pour le
   serveur, UID `10001` pour le bot) : un processus compromis ne peut pas
   écrire hors de `/app` et de `/savoir`.
-- Les secrets (`.env.securise`, clés VAPID, JSONBin) vivent dans `local/`,
+- Les secrets (`.env.securise`, clés VAPID, Cloudflare KV, email) vivent dans `local/`,
   ignoré par git et exclu du contexte Docker. Ne les remontez jamais à la
   racine du dépôt.
 - Si tu mets un reverse proxy devant `server.js`, ajoute HTTPS.
@@ -201,42 +202,81 @@ Le bot Windows local pousse ses connaissances vers `/savoir` (route
 
 ---
 
-## 10. JSONBin : le coût réel du stockage cloud
+## 10. Persistance cloud : Cloudflare KV
 
 Le stockage cloud (`storage.js`) place **toute** la sauvegarde applicative
-dans UN bin : `comptes.json`, `invites.json`, les `users/<uid>/*`, et le
-dump SQL du savoir (`savoir.sql`, réimporté par la restauration). La
-sauvegarde va loin — mais le service a des plafonds fermes (faits relevés
-sur https://jsonbin.io/pricing, octobre 2026) :
+dans une clé KV unique : `comptes.json`, `invites.json`, les `users/<uid>/*`,
+et le dump SQL du savoir (`savoir.sql`, réimporté par la restauration).
+Cloudflare KV est l'unique backend de persistance cloud.
 
-|                           | Gratuit | Pro (15 $/mois)                     |
-| ------------------------- | ------- | ----------------------------------- |
-| Requêtes                  | 10 000  | 100 000                             |
-| Taille max d'un JSON      | 100 Ko  | 10 Mo                               |
-| Versions/bin (historique) | non     | jusqu'a 1 000                       |
-| Recharge du credit        | jamais  | une fois a l'upgrade, packs ensuite |
+Configuration : trois variables `CF_KV_ACCOUNT_ID`, `CF_KV_NAMESPACE_ID`,
+`CF_KV_API_TOKEN` (dashboard Cloudflare → Workers & Pages → KV). Sans elles,
+le serveur reste en mode local et perd tout à chaque redéploiement Render.
 
-Trois consequences a connaitre avant de dependre du cloud :
+- **Capacité** : l'offre gratuite Cloudflare KV donne 1 Go de stockage et des
+  valeurs jusqu'à 25 Mo, très au-dessus du snapshot actuel (savoir + quelques
+  historiques). Les écritures sont différées (~3 s) et le snapshot complet est
+  reconstruit au plus une fois par minute (`STORAGE_SNAP_MIN_MS`).
+- **Surveillance** : `/stats` porte le bloc `sauvegarde` (dernière réussite,
+  taille envoyée, `nbEchecs`). Un échec remonte dans `logs/erreurs.log`.
+  `/admin/backup` télécharge la sauvegarde complète et `POST /admin/restore`
+  la remet sur une instance redéployée.
 
-1. **Le payload dépasse déjà le plafond gratuit.** Le dump SQL du savoir
-   atteint a lui seul l'ordre de grandeur de la base (`savoir.db` local :
-   228 Ko), et les historiques utilisateurs viennent s'empiler dessus :
-   on est plusieurs fois au-dessus de 100 Ko. Un compte gratuit refuse ces
-   PUT (HTTP 413). **Le plan Pro est donc un prérequis du deploiement
-   cloud**, pas une option de confort — c'est le seul engagements
-   financier de toute la pile (le reste : Render, Ollama, C++).
-2. **Le credit de requêtes ne se renouvelle pas.** Nos ecritures sont
-   déjà economes (debounce 3 s : une rafale de messages ne part qu'au
-   moment calme ; le snapshot de sauvegarde est reconstruit au plus une
-   fois par minute — c'est de la CPU locale, pas une requete), et les
-   GET sont limites au démarrage et à la decouverture du bin
-   (`JSONBIN_BIN_ID` fige le bin, `.bin-id` le reprend sans le redécouvrir
-   a chaque run). Ordre de grandeur : **1 PUT toutes les 3 à 60 s en
-   activite** — un credit Pro de 100 000 represente largement des mois
-   d'usage réel ; un credit gratuit de 10 000 s'use en quelques semaines.
-3. **Surveillance sans surprise** : `/stats` porte le bloc `sauvegarde`
-   (moment de la dernière réussite, taille envoyée, `nbEchecs`). Un échec
-   413/429 remonte la-bas et dans `logs/erreurs.log`. Et pour une copie
-   hors quota d'occasion : `/admin/backup` télécharge la sauvegarde
-   complete — `POST /admin/restore` la remet dans un bin neuf sur une
-   instance redeploiee.
+---
+
+## 11. Capacité et coûts réels (avant facturation)
+
+Chiffres honnêtes, à relire avant d'ouvrir des abonnements payants. Le
+service reste gratuit (dons facultatifs) ; BLAMUNE Plus est à 4,99 €/mois
+ou 39 €/an TTC, encaissé par Stripe (frais carte indicatifs ~1,5 % + 0,25 €
+par paiement en zone euro, à revérifier).
+
+### Hébergement
+
+| Option                | Coût               | Limite réelle                                                                                                                                                                                                                                                                                   |
+| --------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Render Free           | 0 $                | 512 Mo RAM, mise en veille après ~15 min sans requête, réveil 30–60 s. Keepalive GitHub Actions **peu fiable** (cron observé toutes les 8–25 h, workflows désactivés après 60 jours d'inactivité) ; un moniteur externe (UptimeRobot/cron-job.org) est nécessaire pour une vraie disponibilité. |
+| Render Starter        | ~7 $/mois          | Pas de mise en veille, 512 Mo ; c'est le minimum crédible pour un service payant.                                                                                                                                                                                                               |
+| VPS (1–2 Go)          | ~5–10 €/mois       | Contrôle total, mais il faut administrer OS, TLS, sauvegardes et supervision.                                                                                                                                                                                                                   |
+| Stack Docker + Ollama | 0 € logiciel + GPU | 8 Go RAM / 4 Go VRAM minimum ; pas rentable sur Render Free.                                                                                                                                                                                                                                    |
+
+### IA
+
+- **Groq** : offre gratuite ~30 requêtes/min (modèles GPT-OSS), suffisante
+  pour un petit cercle, sans garantie de débit.
+- **Gemini** : quota gratuit par clé, à surveiller (429 en cascade) ; les
+  clés de secours `API_KEYS` multiplient le quota.
+- **Pollinations** : sans clé, ~1 réponse / 30 s par IP de sortie — filet de
+  secours, pas une capacité de production.
+- **Tokens** : `lib/compteur_tokens.js` mesure entrée/sortie par utilisateur
+  (fenêtre 60 s + total du jour), exposé dans `/stats` et `/health`. Avec
+  `API_MAX_TOKENS=512` et un budget d'entrée ~5 000 tokens, un message coûte
+  typiquement quelques milliers de tokens d'entrée et quelques centaines en
+  sortie. À titre d'ordre de grandeur, sur une API payante à ~0,15 $/M
+  d'entrée et ~0,60 $/M de sortie, 1 000 messages représentent ~1–2 $ : un
+  abonnement BLAMUNE Plus à 4,99 €/mois (ou 39 €/an) reste rentable tant que
+  la consommation moyenne reste sous ~2 000–3 000 messages/mois par abonné,
+  avant frais Stripe et hébergement. Ces tarifs fournisseurs doivent être
+  revérifiés avant lancement ; le compteur permet de les confronter à la
+  réalité.
+- **Quotas par plan** : `FREE_CAP_JOUR` (défaut 100 messages/jour) et
+  `PRO_CAP_JOUR` (défaut 1 000) bornent l'usage ; `INVITE_CAP_JOUR` (80)
+  borne les invités. `FREE_TOKENS_JOUR` (défaut 500 000 tokens/jour) et
+  `PRO_TOKENS_JOUR` (défaut 5 000 000) bornent le budget réel de tokens
+  (entrée + sortie, tâches de fond rattachées à l'uid incluses ; les invités
+  sont comptés sous le plafond gratuit). L'état journalier est persisté dans
+  Cloudflare KV (`tokensJour`) et remis à zéro à minuit UTC. Le mode EGO
+  injecte le profil et le résumé des échanges anciens uniquement pour
+  BLAMUNE Plus ; l'offre gratuite garde le prompt EGO générique. Un plan
+  BLAMUNE Plus expiré retombe automatiquement
+  sur le quota gratuit. `FREE_HISTORIQUE_MAX` (2 000) et
+  `PRO_HISTORIQUE_MAX` (10 000) bornent l'historique conservé par compte.
+  En cas de file saturée, BLAMUNE Plus passe avant les comptes gratuits
+  (sans jamais bloquer ces derniers).
+
+### Emails transactionnels
+
+Brevo et Resend ont une offre gratuite limitée (quelques centaines d'emails
+par jour) suffisante pour les réinitialisations et vérifications. Sans
+`EMAIL_API_KEY`, aucun email ne part : à configurer avant d'annoncer la
+récupération de mot de passe.

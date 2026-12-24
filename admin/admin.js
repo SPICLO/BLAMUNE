@@ -450,6 +450,57 @@ async function supprimerCompte(uid, pseudo, btn) {
   }
 }
 
+// Attribution manuelle d'un plan (free/pro) et d'une expiration facultative.
+// Sert d'activation de secours si le webhook Stripe n'est pas configure.
+async function changerPlan(u, btn) {
+  var defaut =
+    (u.plan === 'pro' ? 'pro' : 'free') +
+    (u.planExpire ? ' ' + String(u.planExpire).slice(0, 10) : '');
+  var saisie = window.prompt(
+    'Plan et expiration pour "' +
+      (u.pseudo || u.uid) +
+      '" (free ou pro, puis AAAA-MM-JJ facultatif, separes par une espace) :',
+    defaut
+  );
+  if (saisie === null) return;
+  var morceaux = saisie.trim().split(/\s+/);
+  var plan = morceaux[0] || '';
+  var planExpire = morceaux[1] || '';
+  if (plan !== 'free' && plan !== 'pro') {
+    messageInscrits('Plan invalide (free ou pro).', true);
+    return;
+  }
+  btn.disabled = true;
+  try {
+    var r = await fetch(API + '/admin/plan', {
+      method: 'POST',
+      headers: sessionHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ uid: u.uid, plan: plan, planExpire: planExpire })
+    });
+    var j = await r.json().catch(function () {
+      return { ok: false, message: 'Reponse invalide du serveur' };
+    });
+    if (j.ok) {
+      chargerDonnees();
+      messageInscrits(
+        'Plan de ' +
+          (u.pseudo || u.uid) +
+          ' : ' +
+          j.plan +
+          (j.planExpire ? ' jusqu au ' + String(j.planExpire).slice(0, 10) : '') +
+          '.',
+        false
+      );
+    } else {
+      messageInscrits(j.message || 'Changement de plan impossible.', true);
+      btn.disabled = false;
+    }
+  } catch (ex) {
+    messageInscrits('Erreur serveur pendant le changement de plan.', true);
+    btn.disabled = false;
+  }
+}
+
 async function chargerDonnees() {
   var btn = document.getElementById('btnRefresh');
   if (btn) btn.disabled = true;
@@ -615,7 +666,7 @@ async function chargerDonnees() {
       tableU.style.borderCollapse = 'collapse';
       var theadU = document.createElement('thead');
       var trHU = document.createElement('tr');
-      ['Pseudo', 'Email', 'Date', 'Msg', 'Action'].forEach(function (txt) {
+      ['Pseudo', 'Email', 'Date', 'Msg', 'Plan', 'Action'].forEach(function (txt) {
         var th = document.createElement('th');
         th.style.cssText =
           'text-align:left;padding:8px;border-bottom:1px solid var(--bordure);color:var(--texte-doux);font-size:12px;';
@@ -641,8 +692,23 @@ async function chargerDonnees() {
         tdMsg.style.cssText =
           'padding:8px;color:var(--texte-doux);font-size:12px;text-align:right;';
         tdMsg.textContent = u.messages || 0;
+        var tdPlan = document.createElement('td');
+        tdPlan.style.cssText =
+          'padding:8px;color:var(--texte-doux);font-size:12px;white-space:nowrap;';
+        tdPlan.textContent =
+          u.plan === 'pro'
+            ? 'Plus' + (u.planExpire ? ' (' + String(u.planExpire).slice(0, 10) + ')' : '')
+            : 'Gratuit';
         var tdDel = document.createElement('td');
-        tdDel.style.cssText = 'padding:4px 8px;text-align:right;';
+        tdDel.style.cssText = 'padding:4px 8px;text-align:right;white-space:nowrap;';
+        var btnPlan = document.createElement('button');
+        btnPlan.type = 'button';
+        btnPlan.textContent = 'Plan';
+        btnPlan.style.cssText =
+          'font-size:11px;color:var(--accent);background:transparent;border:1px solid var(--accent);border-radius:6px;padding:3px 8px;cursor:pointer;margin-right:4px;';
+        btnPlan.onclick = function () {
+          changerPlan(u, btnPlan);
+        };
         var btnDel = document.createElement('button');
         btnDel.type = 'button';
         btnDel.textContent = 'Supprimer';
@@ -651,11 +717,13 @@ async function chargerDonnees() {
         btnDel.onclick = function () {
           supprimerCompte(u.uid || '', u.pseudo || '-', btnDel);
         };
+        tdDel.appendChild(btnPlan);
         tdDel.appendChild(btnDel);
         tr.appendChild(tdPseudo);
         tr.appendChild(tdEmail);
         tr.appendChild(tdCree);
         tr.appendChild(tdMsg);
+        tr.appendChild(tdPlan);
         tr.appendChild(tdDel);
         tbodyU.appendChild(tr);
       });

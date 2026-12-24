@@ -21,6 +21,16 @@ const PORT = process.env.PORT_PURGE_E2E || 37777;
 const PORT_MOCK = PORT + 1;
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'blamune-purge-e2e-'));
+const TOMBE_VIEILLE = 'inv_' + 'b'.repeat(24);
+const TOMBE_RECENTE = 'inv_' + 'c'.repeat(24);
+fs.writeFileSync(
+  path.join(dataDir, 'invites.json'),
+  JSON.stringify({
+    [TOMBE_VIEILLE]: { s: Date.now() - 31 * 86400000 },
+    [TOMBE_RECENTE]: { s: Date.now() }
+  }),
+  'utf8'
+);
 const mock = http.createServer((req, res) => {
   let d = '';
   req.on('data', (c) => (d += c));
@@ -103,6 +113,8 @@ serveur.stderr.on('data', (d) => (journal += d));
   assert.ok(!fs.existsSync(ordi), 'dossier supprime par la purge');
   const invites = JSON.parse(fs.readFileSync(path.join(dataDir, 'invites.json'), 'utf8'));
   assert.ok(invites[inv.uid] && invites[inv.uid].s, 'pierre tombale posee dans invites.json');
+  assert.ok(!invites[TOMBE_VIEILLE], 'pierre tombale de plus de 30 jours oubliee');
+  assert.ok(invites[TOMBE_RECENTE] && invites[TOMBE_RECENTE].s, 'pierre tombale recente conservee');
   const retour = await requete('/send', 'POST', 'msg=sansjeton', { 'X-UID': inv.uid });
   assert.strictEqual(retour.status, 401, 'le uid seul ne ranime pas l invite purgee');
   console.log('E2E purge : ' + inv.uid + ' purge proprement (dossier, jeton+tombstone, refus).');

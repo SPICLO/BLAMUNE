@@ -54,9 +54,9 @@ confirmés ensemble :
   local Windows** sans Node (`serveur_bot.ps1`, `serveur_admin.ps1`,
   `bot.exe` compilé par `build_bot.ps1`) — décision actée octobre 2026 :
   miroir conservé en parallèle, jamais un clone.
-- **Déploiement** : Render plan gratuit (`render.yaml`, persistance JSONBin
-  obligatoire) **ou** stack cloud unifiée (`docker-compose.yml`). Les deux
-  restent documentés ; aucun choix exclusif n'est tranché.
+- **Déploiement** : Render plan gratuit (`render.yaml`, persistance
+  Cloudflare KV obligatoire) **ou** stack cloud unifiée (`docker-compose.yml`).
+  Les deux restent documentés ; aucun choix exclusif n'est tranché.
 - Développement : `npm start`, `npm test`, `npm run test:unit`,
   `npm run lint` (0 erreur/0 warning attendu), prettier appliqué au dépôt.
 
@@ -70,13 +70,21 @@ déclenchement auto discret sur actualité) ; gardiens anti-saturation (file
 `MAX_CONC`, mode éco sur 429, cache de recherche) ; PWA installable + mode
 hors ligne + web push ; multi-fournisseur IA ; système d'invitations ;
 panneau admin complet ; persistance à deux couches (SQLite `savoir.db`
-source de vérité, JSONBin pour le cloud).
+source de vérité, Cloudflare KV pour le cloud) ; offres gratuite/Pro avec
+quota journalier par plan ; emails transactionnels (Brevo/Resend) pour la
+réinitialisation du mot de passe et la vérification d'adresse.
 
 **Contraintes techniques :**
 
-- Sans `JSONBIN_API_KEY`, comptes/mémoires/historiques/savoir sont **perdus
-  à chaque redéploiement** ; le payload dépasse le plafond gratuit JSONBin
-  (100 Ko) — **le plan Pro est un prérequis du déploiement cloud**.
+- Sans les trois variables `CF_KV_*`, comptes/mémoires/historiques/savoir
+  sont **perdus à chaque redéploiement** ; Cloudflare KV gratuit offre 1 Go
+  et des valeurs jusqu'à 25 Mo, ce qui couvre le snapshot actuel.
+- Sans `EMAIL_API_KEY`, les emails de réinitialisation et de vérification ne
+  partent pas : le serveur répond normalement mais l'utilisateur ne reçoit
+  aucun lien.
+- Les coûts réels (Render Starter ~7 $/mois ou VPS, quotas IA gratuits,
+  marge sur tokens) sont détaillés dans la section « Capacité et coûts » de
+  `CLOUD.md`.
 - Le bot C++ est mono-utilisateur par instance ; sa branche POSIX gère le
   réseau en stubs (c'est `server.js` qui parle au réseau).
 - Le plan gratuit Render (512 Mo) ne peut pas faire tourner Ollama ;
@@ -114,7 +122,9 @@ connaissances, `savoir.db`) ; « mémoire » (faits par utilisateur) ;
 - **Documentation opérationnelle réelle :** `CLOUD.md`, `PUBLICATION.md`,
   `KEEPALIVE.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`.
 - **Absences que le travail futur ne doit pas fabriquer :** aucun
-  témoignage, presse, étude de cas, chiffre d'adoption ou prix n'existe.
+  témoignage, presse, étude de cas ou chiffre d'adoption n'existe. Le prix
+  de l'offre Pro (4,99 € TTC/mois) est une décision produit documentée dans
+  `site/cgv.html` et `site/index.html` (JSON-LD), pas une donnée observée.
 
 ## Product Principles
 

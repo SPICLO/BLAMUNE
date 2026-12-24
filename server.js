@@ -27,6 +27,7 @@ const {
   intentionDeMessage,
   joursAvantAnniversaire,
   texteHumeur,
+  texteProfil,
   // Consommes par blocSysteme, qui reste ici (il depend de la persona du
   // serveur). Les implementations, elles, vivent dans lib/utilitaires.js.
   blocJalons,
@@ -41,6 +42,8 @@ const { creerRouteAvis } = require('./lib/routes/avis');
 const { creerRoutesConsultation } = require('./lib/routes/consultation');
 const { creerRoutesStatique } = require('./lib/routes/statique');
 const { creerRouteSend } = require('./lib/routes/send');
+const { creerRoutesPaiement } = require('./lib/routes/paiement');
+const plans = require('./lib/plans');
 
 const { creerGemini, estQuota, estQuotaTokens } = require('./lib/ia/gemini');
 const { creerPoolIA } = require('./lib/pool_ia');
@@ -104,6 +107,7 @@ const tension = require('./lib/tension');
 // Les scripts PowerShell ecrivent parfois ces JSON avec un BOM ; JSON.parse
 // le refuse. Toutes les lectures de fichiers globaux passent par lireJson.
 const { lireJson } = require('./lib/json_fichier');
+const { creerJournalErreurs } = require('./lib/journal_erreurs');
 // L'eco ne s'arme pas silencieusement (phase 3, P3-3) : une ligne a l'entree
 // et a la sortie, jamais une par message (voir journaliserTransitions).
 tension.configurerJournal((msg) => loggerErreur('tension', msg));
@@ -138,7 +142,8 @@ app.use((req, res, next) => {
     .split('/')
     .slice(1) // skip leading empty
     .join('/')
-    .split('?')[0];
+    .split('?')[0]
+    .replace(/\/+$/, '');
   const routeNom =
     route === 'admin' || route.startsWith('admin/')
       ? 'admin'
@@ -271,33 +276,28 @@ const RACINE = process.env.BLAMUNE_DATA_DIR
 // Sur Render la console est ephemere : on garde aussi les 500 dernieres
 // erreurs sur disque pour pouvoir diagnostiquer un plantage apres coup.
 const LOGS_DIR = path.join(RACINE, 'logs');
+const journalErreurs = creerJournalErreurs({ dossier: LOGS_DIR });
 function loggerErreur(serie, message) {
-  const ligne =
-    new Date().toISOString() +
-    ' [' +
-    serie +
-    '] ' +
-    String(message == null ? '' : message)
-      .replace(/\s+/g, ' ')
-      .trim();
-  console.error(ligne);
-  try {
-    if (!fs.existsSync(LOGS_DIR)) fs.mkdirSync(LOGS_DIR, { recursive: true });
-    const f = path.join(LOGS_DIR, 'erreurs.log');
-    const contenu = (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') + '\n' : '') + ligne;
-    const lignes = contenu.split('\n').filter(Boolean);
-    const garde = lignes.length > 500 ? lignes.slice(-500) : lignes;
-    fs.writeFileSync(f, garde.join('\n') + '\n', 'utf8');
-  } catch (e) {}
+  journalErreurs.ecrire(serie, message);
 }
 
+// Emails transactionnels (reset mot de passe, verification d'adresse).
+const { creerServiceEmail } = require('./lib/email');
+const emailService = creerServiceEmail({ env: process.env, logger: loggerErreur });
+
 // ==================== MIDDLEWARE ====================
-// Limite a 10 mb : les photos (base64) passent par ce parser sur /send.
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+// Limite par defaut serree (8 kb, comme le JSON) : seule /send, qui porte
+// les photos en base64, installe son propre parser 10 mb APRES avoir
+// verifie l'identite et les quotas (lib/routes/send.js).
+app.use((req, res, next) => {
+  if (req.path === '/send' || req.path === '/stripe/webhook') return next();
+  express.urlencoded({ extended: true, limit: '8kb' })(req, res, next);
+});
 // Le parser JSON global reste serr (8 kb) : la route /admin/restore recoit
 // des sauvegarde volumineuses et installe son propre parser limite a 50 mb.
+// /stripe/webhook garde le corps BRUT : la signature porte sur les octets.
 app.use((req, res, next) => {
-  if (req.path === '/admin/restore') return next();
+  if (req.path === '/admin/restore' || req.path === '/stripe/webhook') return next();
   express.json({ limit: '8kb' })(req, res, next);
 });
 
@@ -307,6 +307,7 @@ app.use((req, res, next) => {
 // sur /register du jour de la migration. On retablit le contrat : apres
 // les deux parsers, req.body existe toujours.
 app.use((req, res, next) => {
+  if (req.path === '/stripe/webhook') return next();
   if (req.body === undefined) req.body = {};
   next();
 });
@@ -315,6 +316,8 @@ app.use((req, res, next) => {
 const SENSITIVE_FILES = [
   'comptes.json',
   'config.json',
+  '.env',
+  '.env.example',
   '.protection_hash.json',
   'stats.json',
   'erreurs.log'
@@ -373,6 +376,7 @@ app.use((req, res, next) => {
   // change qu'au deploiement, et l'ETag revalide a chaque usage.
   const assetPublic =
     (req.method === 'GET' && reqPath === '/') ||
+    (req.method === 'GET' && (reqPath === '/app' || reqPath === '/app/')) ||
     (req.method === 'GET' && ASSETS_PUBLICS_RE.test(reqPath) && !reqPath.startsWith('/admin'));
   if (!assetPublic) res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -396,10 +400,7 @@ app.use((req, res, next) => {
   //
   // style-src ne contient plus 'unsafe-inline' : tous les styles inline
   // ont ete migres vers des classes CSS (site/style.css).
-  res.setHeader(
-    'Content-Security-Policy',
-    "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://text.pollinations.ai; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
-  );
+  res.setHeader('Content-Security-Policy', securite.CSP);
   if (req.method === 'OPTIONS') return res.status(204).end();
   next();
 });
@@ -532,11 +533,48 @@ function apprentissageActif(uid) {
   return true;
 }
 
+function compteParUid(uid) {
+  if (!uid) return null;
+  for (const cle of Object.keys(comptes)) {
+    if (comptes[cle] && comptes[cle].uid === uid) return comptes[cle];
+  }
+  return null;
+}
+
 // ==================== STATE ====================
 let etat = 'demarrage';
 let modeParUser = {};
 let apiHistoriqueParUser = {};
 let connexionsActives = {};
+// Nettoyage periodique des connexions inactives (5 min) pour eviter la fuite memoire.
+setInterval(() => {
+  const maintenant = Date.now();
+  for (const uid of Object.keys(connexionsActives)) {
+    if (
+      connexionsActives[uid] &&
+      maintenant - (connexionsActives[uid].derniereActivite || 0) > 300000
+    ) {
+      delete connexionsActives[uid];
+    }
+  }
+}, 300000).unref();
+// Nettoyage periodique des historiques en RAM inactifs (10 min) pour eviter la fuite memoire.
+setInterval(() => {
+  const maintenant = Date.now();
+  const SEUIL_HISTO_RAM = 10 * 60 * 1000;
+  for (const cle of Object.keys(apiHistoriqueParUser)) {
+    const histo = apiHistoriqueParUser[cle];
+    if (!Array.isArray(histo) || histo.length === 0) {
+      delete apiHistoriqueParUser[cle];
+      continue;
+    }
+    const dernier = histo[histo.length - 1];
+    const ts = (dernier && dernier._lastTs) || 0;
+    if (maintenant - ts > SEUIL_HISTO_RAM) {
+      delete apiHistoriqueParUser[cle];
+    }
+  }
+}, 600000).unref();
 let stats = {
   messagesTotal: 0,
   messagesMode1: 0,
@@ -553,7 +591,23 @@ function chargerStats() {
     const f = path.join(RACINE, 'stats.json');
     if (fs.existsSync(f)) {
       const s = lireJson(f);
-      if (s && typeof s === 'object') stats = Object.assign({}, stats, s);
+      if (s && typeof s === 'object') {
+        const STATS_CHAMPS = [
+          'messagesTotal',
+          'messagesMode1',
+          'messagesMode2',
+          'sessionsTotal',
+          'tempsMoyen',
+          'demarrages',
+          'dernierModeleOk',
+          'modeleOkDate'
+        ];
+        const propres = {};
+        for (const c of STATS_CHAMPS) {
+          if (s[c] !== undefined) propres[c] = s[c];
+        }
+        stats = Object.assign({}, stats, propres);
+      }
     }
   } catch (e) {
     loggerErreur('stats', e.message);
@@ -658,11 +712,12 @@ function exigePreuveAuth(req) {
   const chemin = String(req.path || '');
   if (ROUTES_PREUVE_INVITE.has(chemin)) return true;
   if (req.method === 'DELETE' && ROUTES_PREUVE_SESSION.has(chemin)) return true;
-  // /session (mise a niveau ego -> session) et les routes personnelles
-  // d'invite (/push, /savoir) acceptent l'ego seul : le jeton d'invite les
-  // couvre deja quand il existe, et le controle d'acces de chaque route
-  // reste souverain.
-  if (chemin === '/session' || chemin.startsWith('/push')) return false;
+  // /session (mise a niveau ego -> session) accepte l'ego seul.
+  // Les routes personnelles sensibles (/push, /savoir) exigent une preuve
+  // (session persistante ou jeton d'invite) car un ego fuit dans les logs
+  // et ne prouve pas la possession actuelle du compte.
+  if (chemin === '/session') return false;
+  if (chemin.startsWith('/push') || chemin.startsWith('/savoir')) return true;
   return chemin === '/admin' || chemin.startsWith('/admin/') || chemin === '/tous-les-messages';
 }
 
@@ -768,16 +823,16 @@ let invitesJeton = chargerInvites();
 function ecrireInvites() {
   try {
     // Oubli des jetons d'invites inactives depuis plus de 30 jours.
-    // Les PIERRES TOMBALES (e.s — invites purgees) ne sont jamais
-    // oubliees : sans elles, le uid purge redeviendrait un chemin
-    // utilisable sans jeton (voir extraireAuth).
+    // Les pierres tombales (e.s) sont gardees 30 jours puis oubliees :
+    // sans enregistrement, extraireAuth refuse deja le uid.
     const seuil = Date.now() - 30 * 86400000;
     const propre = {};
     for (const u of Object.keys(invitesJeton)) {
       const e = invitesJeton[u];
       if (!e) continue;
-      if (e.s) propre[u] = e;
-      else if (e.h && e.c >= seuil) propre[u] = e;
+      if (e.s) {
+        if (Number(e.s) >= seuil) propre[u] = e;
+      } else if (e.h && e.c >= seuil) propre[u] = e;
     }
     invitesJeton = propre;
     fs.writeFileSync(FICHIER_INVITES, JSON.stringify(propre), 'utf8');
@@ -966,7 +1021,21 @@ function appliquerSauvegarde(snap) {
   } catch (e) {}
   invitesJeton = chargerInvites();
   if (snap.stats && typeof snap.stats === 'object') {
-    stats = Object.assign({}, stats, snap.stats);
+    const STATS_CHAMPS = [
+      'messagesTotal',
+      'messagesMode1',
+      'messagesMode2',
+      'sessionsTotal',
+      'tempsMoyen',
+      'demarrages',
+      'dernierModeleOk',
+      'modeleOkDate'
+    ];
+    const propres = {};
+    for (const c of STATS_CHAMPS) {
+      if (snap.stats[c] !== undefined) propres[c] = snap.stats[c];
+    }
+    stats = Object.assign({}, stats, propres);
     stats.demarrage = new Date().toISOString();
     restaureModeleOk(stats.dernierModeleOk);
   }
@@ -975,9 +1044,9 @@ function appliquerSauvegarde(snap) {
 }
 
 // Ancien format sha256(mdp + sel) : trop rapide a casser hors ligne.
-// Nouveau format scrypt (derive natif Node) : "scrypt$N$r$p$hash", le sel
-// reste dans compte.sel. Un ancien compte passe encore en legacy une derniere
-// fois a la connexion, puis son hash est immediatement remplace par scrypt.
+// Format scrypt (source unique : lib/securite.js) : "scrypt$N$r$p$hash",
+// le sel reste dans compte.sel. Un ancien compte passe encore en legacy une
+// derniere fois a la connexion, puis son hash est immediatement remplace.
 function hashMdp(mdp, sel) {
   return crypto
     .createHash('sha256')
@@ -985,39 +1054,13 @@ function hashMdp(mdp, sel) {
     .digest('hex');
 }
 
-const SCRYPT_N = 16384,
-  SCRYPT_R = 8,
-  SCRYPT_P = 1;
-const SCRYPT_OPTS = { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P, maxmem: 64 * 1024 * 1024 };
-
-function hashMdpScrypt(mdp, sel) {
-  const h = crypto.scryptSync(String(mdp), String(sel), 64, SCRYPT_OPTS);
-  return 'scrypt$' + SCRYPT_N + '$' + SCRYPT_R + '$' + SCRYPT_P + '$' + h.toString('hex');
-}
+const hashMdpScrypt = securite.hashMdpScrypt;
 
 function verifierMdp(mdp, compte) {
   const h = compte && compte.hash;
   if (!h) return false;
-  if (String(h).indexOf('scrypt$') === 0) {
-    const p = String(h).split('$');
-    const N = parseInt(p[1], 10),
-      r = parseInt(p[2], 10),
-      pr = parseInt(p[3], 10);
-    const attendu = p[4] || '';
-    if (!N || !r || !pr || attendu.length !== 128) return false;
-    let obtenu;
-    try {
-      obtenu = crypto.scryptSync(String(mdp), String(compte.sel || ''), 64, {
-        N,
-        r,
-        p: pr,
-        maxmem: 64 * 1024 * 1024
-      });
-    } catch (e) {
-      return false;
-    }
-    return crypto.timingSafeEqual(Buffer.from(attendu, 'hex'), obtenu);
-  }
+  if (String(h).indexOf('scrypt$') === 0)
+    return securite.verifierMdpScrypt(String(mdp), String(compte.sel || ''), String(h));
   // Legacy : comparaison en temps constant.
   const attendu = Buffer.from(String(h), 'hex');
   const obtenu = Buffer.from(hashMdp(mdp, compte.sel || ''), 'hex');
@@ -1072,7 +1115,9 @@ const {
   ecritures,
   // Un echec d'ecriture d'historique ne doit plus etre muet : c'est une
   // perte de donnees utilisateur, elle doit laisser une ligne.
-  logger: loggerErreur
+  logger: loggerErreur,
+  // Historique plus long pour les abonnes BLAMUNE Plus.
+  plafondPour: (uid) => plans.plafondHistorique(plans.planEffectif(compteParUid(uid)))
 });
 
 // Transport Gemini, historique envoye au modele, reprise sur erreur et quota :
@@ -1142,7 +1187,11 @@ iaOpenai = require('./lib/ia/openai').creerOpenai({
 // Compteur de tokens (fenetre glissante 60 s + totaux du jour) : instrument
 // de bord en RAM. Alimente par les transporteurs (usage reel quand le
 // fournisseur le donne, estimation locale sinon), lu par /stats et /health.
-const compteurTokens = creerCompteurTokens();
+// Etat journalier par uid persiste dans Cloudflare KV via storage.js (le
+// jour UTC est verifie au rechargement par restaurer()).
+const compteurTokens = creerCompteurTokens({
+  surModification: (etat) => storage.setTokensJour(etat)
+});
 // ============ SERVICE BOT C++ (LOCAL / CLOUD) ============
 // La mise en relation avec le conteneur du bot (BOT_SERVICE_URL) vit dans
 // lib/service_bot.js, avec son cache LRU des reponses toutes faites.
@@ -1843,14 +1892,15 @@ async function appelerGemini(message, histo, onDelta, imageParts, surUsage, opti
 // questaModele : consigne = string OU tableau de messages deja forme
 // [{ role, content }] (utilise par l'auto-test d'identite, qui envoie son
 // propre systeme). Une string reste le cas principal.
-async function questionModele(consigne) {
+async function questionModele(consigne, uid) {
   const messages = Array.isArray(consigne) ? consigne : [{ role: 'user', content: consigne }];
-  // Les taches de fond sont comptees sous un seudo-utilisateur 'fond' :
-  // elles ne doivent ni polluer la fenetre d'un visiteur, ni disparaitre
-  // du total (un resume toutes les 10 minutes, c'est un cout reel).
+  // Les taches de fond rattachees a un compte (resume, extraction) sont
+  // comptees sur son budget de tokens du jour ; sans proprietaire (auto-test
+  // d'identite), elles restent sous le pseudo-utilisateur 'fond'.
+  const proprietaire = String(uid || '').trim() || 'fond';
   const noterFond = (u) => {
     try {
-      compteurTokens.noter('fond', u);
+      compteurTokens.noter(proprietaire, u);
     } catch (e) {}
   };
   const fond = pool.membreFond();
@@ -1995,23 +2045,7 @@ function blocSysteme(o) {
   // casse le apres la persona, jamais la persona elle-meme.
   t += texteHumeur(memoire.humeur);
 
-  const profilParts = [];
-  if (memoire.nom) profilParts.push(`Il s'appelle ${memoire.nom}.`);
-  if (memoire.age) profilParts.push(`Il a ${memoire.age} ans.`);
-  if (memoire.genre) profilParts.push(`Genre: ${memoire.genre}.`);
-  if (memoire.ville) profilParts.push(`Il habite ${memoire.ville}.`);
-  if (memoire.travail) profilParts.push(`Il bosse / etudie : ${memoire.travail}.`);
-  if (memoire.plat) profilParts.push(`Son plat prefere: ${memoire.plat}.`);
-  if (memoire.hobby) profilParts.push(`Ses hobbies: ${memoire.hobby}.`);
-  if (memoire.sport) profilParts.push(`Son sport: ${memoire.sport}.`);
-  if (memoire.musique) profilParts.push(`La musique qu'il ecoute: ${memoire.musique}.`);
-  if (memoire.serie) profilParts.push(`Sa serie/film/jeu prefere: ${memoire.serie}.`);
-  if (memoire.reve) profilParts.push(`Son reve / son objectif: ${memoire.reve}.`);
-  if (memoire.motsFavoris && memoire.motsFavoris.length)
-    profilParts.push(`Mots qu'il aime utiliser: ${memoire.motsFavoris.join(', ')}.`);
-  if (memoire.aime) profilParts.push(`Ce qu'il aime: ${memoire.aime}.`);
-  if (memoire.aimePas) profilParts.push(`Ce qu'il n'aime pas: ${memoire.aimePas}.`);
-  if (profilParts.length) t += "\n\nINFOS SUR L'UTILISATEUR :\n" + profilParts.join('\n');
+  t += texteProfil(memoire);
 
   // Humeur detectee chez lui : distincte de celle de BLAMUNE.
   if (memoire.humeurUser) {
@@ -2551,7 +2585,7 @@ async function extraireFileExtraction(uid) {
       (connu.length ? connu.join('\n') : '(rien)') +
       '\n\nMessage :\n' +
       lot.join('\n');
-    const brut = await questionModele(consigne);
+    const brut = await questionModele(consigne, uid);
     const texte = String(brut || '').trim();
     const debut = texte.indexOf('{');
     const fin = texte.lastIndexOf('}');
@@ -2792,7 +2826,9 @@ creerRoutesCompte(app, {
   // meme implementation que l'admin, et protection du compte admin.
   supprimerCompte,
   isAdminUid: routesAdmin.isAdminUid,
-  storage
+  storage,
+  emailService,
+  compteurTokens
 });
 // Envoi d un message : implementation dans lib/routes/send.js.
 // C est le dernier bout de route restant ici ; server.js ne definit plus
@@ -2804,6 +2840,7 @@ const RATE_SEND_IP = parseInt(process.env.RATE_SEND_IP || '', 10) || 30;
 const RATE_SEND_UID = parseInt(process.env.RATE_SEND_UID || '', 10) || 20;
 
 creerRouteSend(app, {
+  getComptes: () => comptes,
   getStats: () => stats,
   getConfig: () => config,
   getEtat: () => etat,
@@ -3015,6 +3052,17 @@ if (push.actif && PUSH_CHECK_MS > 0) {
   vaguePush.unref(); // ne retient jamais l'arret du process (flush 5 s)
 }
 
+// Monétisation : dons, BLAMUNE Plus (config publique, webhook Stripe).
+creerRoutesPaiement(app, {
+  getComptes: () => comptes,
+  sauvegarderComptes,
+  loggerErreur,
+  env: process.env,
+  siteDir: path.join(RACINE, 'site'),
+  checkRateLimit,
+  getIp
+});
+
 // Fichiers statiques (site PWA + panneau admin) :
 // implementation dans lib/routes/statique.js.
 creerRoutesStatique(app, {
@@ -3095,6 +3143,11 @@ storage
     } else {
       console.log('[BLAMUNE] Mode fichier local (variables CF_KV_* absentes)');
     }
+    try {
+      compteurTokens.restaurer(storage.getTokensJour());
+    } catch (e) {
+      loggerErreur('tokens', 'restauration: ' + ((e && e.message) || e));
+    }
   })
   .catch((e) => console.log('[BLAMUNE] Erreur storage:', e.message))
   .then(() => serverListen());
@@ -3168,7 +3221,10 @@ function serverListen() {
         uid,
         ego,
         tokenCree: new Date().toISOString(),
-        cree: new Date().toISOString().split('T')[0]
+        cree: new Date().toISOString().split('T')[0],
+        plan: 'pro',
+        planExpire: null,
+        emailVerifie: true
       };
       sauvegarderComptes();
       dossierUser(uid);
@@ -3268,6 +3324,8 @@ const entretien = setInterval(() => {
   }
   // Cleanup rate limits memory leak
   purgerRateLimits();
+  // Rotation du journal d'erreurs (append rapide, fichier borne).
+  journalErreurs.roter();
   // Cleanup inactive api histories (no activity for 30 min)
   for (const key of Object.keys(apiHistoriqueParUser)) {
     const hist = apiHistoriqueParUser[key];

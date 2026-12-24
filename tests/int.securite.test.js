@@ -1,10 +1,11 @@
-﻿const test = require('node:test');
+﻿'use strict';
+
+const test = require('node:test');
 // ====================================================================
-//  Tests d'integration securite â€” node:test
+//  Tests d'integration securite — node:test
 //  Lance le VRAI server.js et verifie que les mesures de securite
 //  fonctionnent ensemble.
 // ====================================================================
-('use strict');
 
 const assert = require('node:assert/strict');
 const http = require('http');

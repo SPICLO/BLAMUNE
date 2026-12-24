@@ -331,6 +331,18 @@ async function main() {
     // produit, mais la suite envoie beaucoup en peu de temps : on les leve ici.
     RATE_SEND_IP: '1000',
     RATE_SEND_UID: '1000',
+    // Quotas journaliers par plan : la suite envoie beaucoup sous un meme
+    // compte en quelques minutes ; les bornes produit restent dans lib/plans.js.
+    FREE_CAP_JOUR: '100000',
+    PRO_CAP_JOUR: '100000',
+    INVITE_CAP_JOUR: '100000',
+    // Meme raison pour les plafonds de tokens : la suite cumule les
+    // estimations de tous ses messages sous un meme compte.
+    FREE_TOKENS_JOUR: '100000000',
+    PRO_TOKENS_JOUR: '100000000',
+    RATE_MDP_OUBLIE_IP: '1000',
+    RATE_RESET_MDP_IP: '1000',
+    RATE_VERIF_EMAIL_IP: '1000',
     // Meme raison pour /admin : la suite enchaine une quinzaine de mutations
     // admin (poserEtat, restauration, savoir) en une minute. 5/min est le
     // vrai comportement produit, pas celui d'un script legitime.
@@ -1581,6 +1593,17 @@ async function main() {
         200,
         'inscription: HTTP ' + r1.status + ' ' + r1.texte.substring(0, 150)
       );
+      const rEmail = await requete(
+        portMdp,
+        '/register',
+        'POST',
+        'pseudo=maria2&mdp=secret123&email=' + encodeURIComponent('MARIA@test.fr')
+      );
+      assert.strictEqual(
+        rEmail.status,
+        409,
+        'email deja utilise (insensible a la casse): HTTP ' + rEmail.status
+      );
       const comptesNeufs = JSON.parse(fs.readFileSync(path.join(dataMdp, 'comptes.json'), 'utf8'));
       assert.strictEqual(
         String(comptesNeufs.maria.hash).indexOf('scrypt$'),
@@ -1588,7 +1611,74 @@ async function main() {
         'nouveau compte cree directement en scrypt: ' +
           String(comptesNeufs.maria.hash).substring(0, 44)
       );
-      ok.push('mots de passe scrypt + migration automatique legacy');
+      assert.strictEqual(comptesNeufs.maria.plan, 'free', 'plan par defaut free');
+      assert.strictEqual(
+        comptesNeufs.maria.emailVerifie,
+        false,
+        'email non verifie a l inscription'
+      );
+
+      // Preferences : expose le plan et le quota journalier.
+      const hMaria = { 'X-UID': comptesNeufs.maria.uid, 'X-Ego': comptesNeufs.maria.ego };
+      const pref0 = await requete(portMdp, '/preferences', 'GET', null, hMaria);
+      assert.strictEqual(pref0.status, 200, 'preferences: HTTP ' + pref0.status);
+      assert.strictEqual(pref0.json.plan, 'free', 'preferences plan free: ' + pref0.texte);
+      assert.strictEqual(pref0.json.capJour, 100000, 'quota du jour expose');
+      assert.strictEqual(pref0.json.capTokensJour, 100000000, 'plafond de tokens expose');
+      assert.strictEqual(typeof pref0.json.tokensJour, 'number', 'consommation de tokens exposee');
+
+      // Admin : attribution du plan Pro puis expiration.
+      const loginAdmin = await requete(
+        portMdp,
+        '/login',
+        'POST',
+        'pseudo=admin&mdp=' + MDP_ENCODED
+      );
+      assert.strictEqual(loginAdmin.status, 200, 'login admin: HTTP ' + loginAdmin.status);
+      const hAdm = { 'X-UID': loginAdmin.json.uid, 'X-Session': loginAdmin.json.session };
+      const demainIso = new Date(Date.now() + 86400000).toISOString();
+      const setPro = await requete(
+        portMdp,
+        '/admin/plan',
+        'POST',
+        { uid: comptesNeufs.maria.uid, plan: 'pro', planExpire: demainIso },
+        hAdm
+      );
+      assert.strictEqual(
+        setPro.status,
+        200,
+        'admin/plan pro: ' + setPro.status + ' ' + setPro.texte
+      );
+      assert.strictEqual(setPro.json.plan, 'pro', 'plan pro effectif');
+      const pref1 = await requete(portMdp, '/preferences', 'GET', null, hMaria);
+      assert.strictEqual(pref1.json.plan, 'pro', 'preferences reflete le plan pro');
+      assert.strictEqual(pref1.json.capTokensJour, 100000000, 'plafond de tokens pro expose');
+      const hierIso = new Date(Date.now() - 86400000).toISOString();
+      const setExpire = await requete(
+        portMdp,
+        '/admin/plan',
+        'POST',
+        { uid: comptesNeufs.maria.uid, plan: 'pro', planExpire: hierIso },
+        hAdm
+      );
+      assert.strictEqual(setExpire.json.plan, 'free', 'plan pro expire retombe sur free');
+      const users = await requete(portMdp, '/admin/users', 'GET', null, hAdm);
+      const mariaListe = (users.json.users || []).find((u) => u.pseudo === 'maria');
+      assert(mariaListe && mariaListe.plan === 'free', 'admin/users expose le plan');
+
+      // Mot de passe oublie : reponse generique, compte inconnu comme connu.
+      const oubli1 = await requete(portMdp, '/mdp-oublie', 'POST', 'email=inconnu@test.fr');
+      const oubli2 = await requete(portMdp, '/mdp-oublie', 'POST', 'email=maria@test.fr');
+      assert.strictEqual(oubli1.status, 200, 'mdp-oublie inconnu: HTTP ' + oubli1.status);
+      assert.strictEqual(oubli2.status, 200, 'mdp-oublie connu: HTTP ' + oubli2.status);
+      assert.strictEqual(oubli1.json.message, oubli2.json.message, 'pas d enumeration email');
+      const apresOubli = JSON.parse(fs.readFileSync(path.join(dataMdp, 'comptes.json'), 'utf8'));
+      assert.ok(apresOubli.maria.resetHash, 'jeton de reset stocke hache');
+      assert.ok(
+        !JSON.stringify(apresOubli.maria).includes('resetExpire":null'),
+        'resetExpire renseigne'
+      );
+      ok.push('mots de passe scrypt + migration legacy + plans + reset email');
     } finally {
       await envoiFils(serveurMdp);
       journal += '\n--- mots de passe ---\n' + journalMdp;
@@ -1832,7 +1922,7 @@ async function main() {
         encodeURIComponent('girafe de test') +
         '&reponse=' +
         encodeURIComponent('un animal a long cou qui mange des feuilles'),
-      { 'X-UID': login.json.uid, 'X-EGO': login.json.ego }
+      { 'X-UID': login.json.uid, 'X-EGO': login.json.ego, 'X-Session': login.json.session }
     );
     assert.strictEqual(savRag.status, 200, 'poussee savoir RAG: HTTP ' + savRag.status);
     // 21bis.a. La connaissance poussee remonte dans le prompt du message
@@ -1992,7 +2082,7 @@ async function main() {
         encodeURIComponent('tapir de test') +
         '&reponse=' +
         encodeURIComponent('un mammifere a trompe'),
-      { 'X-UID': login.json.uid, 'X-EGO': login.json.ego }
+      { 'X-UID': login.json.uid, 'X-EGO': login.json.ego, 'X-Session': login.json.session }
     );
     assert.strictEqual(savDirect.status, 200, 'savoir compte reel: HTTP ' + savDirect.status);
     assert(

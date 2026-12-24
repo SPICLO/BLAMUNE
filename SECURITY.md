@@ -226,7 +226,7 @@ personnel, pas pour une exposition publique.
 
 **Décision** : assumé tant que le service tient dans une seule instance
 sur le plan gratuit. Ce choix suit la règle du projet : zéro dépendance
-npm ; une persistance des compteurs (Redis, JSONBin) créerait une
+npm ; une persistance des compteurs (Redis, KV) créerait une
 latence et un point de panne pour une protection qu'un opérateur solo
 n'a pas besoin d'acheter.
 

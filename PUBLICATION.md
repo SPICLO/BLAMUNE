@@ -11,7 +11,7 @@ que de ce qui suit :
 | Fichier            | Poids  | Rôle                                   |
 | ------------------ | ------ | -------------------------------------- |
 | `server.js`        | 139 Ko | le serveur Express (toutes les routes) |
-| `storage.js`       | 11 Ko  | sauvegarde cloud JSONBin               |
+| `storage.js`       | 11 Ko  | sauvegarde cloud Cloudflare KV         |
 | `savoir.txt`       | 94 Ko  | les connaissances du bot               |
 | `personnalite.txt` | 115 Ko | sa personnalité                        |
 | `vocabulaire.txt`  | 12 Ko  | son vocabulaire                        |
@@ -40,21 +40,24 @@ pour les années.
 Le disque de Render est **éphémère** : à chaque redéploiement, tout est perdu.
 Comptes, mémoires, historiques **et le savoir appris** par le bot.
 
-Tu as déjà la solution : `storage.js` pousse tout vers **JSONBin.io** ~3 s après
-chaque écriture, et restaure tout au démarrage.
+Tu as déjà la solution : `storage.js` pousse tout vers **Cloudflare KV** ~3 s
+après chaque écriture, et restaure tout au démarrage.
 
 ### Ce qu'il te reste à faire (une seule fois)
 
-Dans le dashboard Render (`https://dashboard.render.com`) :
+1. Dans le dashboard Cloudflare (`dash.cloudflare.com`) → **Workers & Pages**
+   → **KV** → crée un namespace (ex. `blamune`), copie son `NAMESPACE_ID`.
+2. Crée un token API avec la permission **Workers KV Storage: Edit**, copie-le.
+3. Dans le dashboard Render (`https://dashboard.render.com`) → ton service
+   **blamune** → **Environment**, ajoute :
+   - `CF_KV_ACCOUNT_ID` = l'identifiant de compte Cloudflare
+   - `CF_KV_NAMESPACE_ID` = l'ID du namespace KV
+   - `CF_KV_API_TOKEN` = le token API
 
-1. Va sur ton service **blamune** → **Environment**
-2. Ajoute `JSONBIN_API_KEY` = ta clé JSONBin.io (obligatoire)
-3. Ajoute `JSONBIN_BIN_ID` = l'ID de ton bin (recommandé)
+Sans ces trois variables, tout est perdu à chaque redéploiement. C'est la seule
+chaîne obligatoire pour que le bot garde sa mémoire en ligne.
 
-Sans `JSONBIN_API_KEY`, tout est perdu à chaque redéploiement. C'est la seule
-chaine obligatoire pour que le bot garde sa mémoire en ligne.
-
-> `render.yaml` déclare déjà ces deux variables avec `sync: false` : tu n'as
+> `render.yaml` déclare déjà ces trois variables avec `sync: false` : tu n'as
 > qu'à **remplir les valeurs dans le dashboard**, elles ne seront jamais
 > committées.
 
@@ -62,8 +65,8 @@ chaine obligatoire pour que le bot garde sa mémoire en ligne.
 
 J'ai écrit puis retiré un bloc `disk:` dans `render.yaml` : **Render réserve les
 disques persistants aux plans payants** (~0,25 $/Go/mois). Le conserver aurait
-fait **échouer ton déploiement en plan gratuit**. JSONBin fait le même travail
-gratuitement, et tu l'as déjà intégré.
+fait **échouer ton déploiement en plan gratuit**. Cloudflare KV fait le même
+travail gratuitement (1 Go, valeurs jusqu'à 25 Mo), et tu l'as déjà intégré.
 
 ## 3. Quelle IA utiliser
 
@@ -124,8 +127,9 @@ présence des fichiers nécessaires, poids du dépôt. Sortie attendue :
 
 - [ ] `python verifier_deploiement.py` → PRÊT À PUBLIER
 - [ ] `node tests/run.js` → 47 vérifications, 0 échec
-- [ ] Clé JSONBin créée sur jsonbin.io
-- [ ] `JSONBIN_API_KEY` + `JSONBIN_BIN_ID` dans le dashboard Render
-- [ ] UptimeRobot surveille `https://ton-url/health` (évite la mise en veille)
+- [ ] Namespace Cloudflare KV créé et token API généré
+- [ ] `CF_KV_ACCOUNT_ID` + `CF_KV_NAMESPACE_ID` + `CF_KV_API_TOKEN` dans le dashboard Render
+- [ ] `EMAIL_PROVIDER` + `EMAIL_API_KEY` + `EMAIL_FROM` + `PUBLIC_URL` renseignés (sinon aucun email de réinitialisation ne part)
+- [ ] UptimeRobot surveille `https://ton-url/health` (le keepalive GitHub Actions seul n'est pas fiable ; voir `KEEPALIVE.md`)
 - [ ] Premier message envoyé → vérifie qu'il est bien sauvegardé
 - [ ] Redéploie manuellement → vérifie que le message est toujours là

@@ -11,6 +11,7 @@ fournisseur compatible OpenAI) pour la conversation intelligente.
 ## Sommaire
 
 - [Fonctionnalites](#fonctionnalites)
+- [Soutenir BLAMUNE](#soutenir-blamune)
 - [Architecture](#architecture)
 - [Scripts Windows](#scripts-windows)
 - [Prerequis](#prerequis)
@@ -94,6 +95,26 @@ fournisseur compatible OpenAI) pour la conversation intelligente.
   est refuse pour toujours (pierre tombale). Un invite qui veut rester
   cree un compte.
 
+## Soutenir BLAMUNE
+
+BLAMUNE est **gratuit, avec des dons facultatifs**. L'offre payante
+**BLAMUNE Plus** (4,99 €/mois ou 39 €/an TTC, paiement Stripe, sans
+engagement) ajoute des quotas journaliers élargis (messages et tokens), un
+historique conservé plus longtemps, un mode EGO personnalisé (profil et
+mémoire des échanges anciens) et la priorité quand la file d'attente est
+saturée. Les dons
+et l'abonnement se gèrent depuis l'application (`/app`), sur la page
+[`/soutenir`](https://blamune.onrender.com/soutenir) ou via les liens du
+profil ; sans lien configuré, ces pages l'indiquent honnêtement.
+
+Pour activer la monétisation : renseigner `DON_URL`,
+`STRIPE_PLUS_MENSUEL_URL`, `STRIPE_PLUS_ANNUEL_URL` et
+`STRIPE_WEBHOOK_SECRET` (voir `.env.example`), puis pointer le webhook
+Stripe sur `/stripe/webhook` (`checkout.session.completed`,
+`customer.subscription.updated`, `customer.subscription.deleted`). Sans
+secret, le webhook répond 503 et le plan s'active à la main dans `/admin`.
+Aucune publicité ni traceur tiers n'est ajouté.
+
 ## Architecture
 
 ```
@@ -101,7 +122,7 @@ PROJET/
 |
 |- --- Serveur ---
 |- server.js          Express : assemble les modules, ne definit plus de route
-|- storage.js         Persistance cloud JSONBin
+|- storage.js         Persistance cloud Cloudflare KV (CF_KV_*)
 |- savoir_db.js       Source de verite SQLite des connaissances
 |- migrer_savoir_sqlite.js  Migration savoir.txt -> savoir.db (au 1er demarrage)
 |- lib/               Modules metier (voir "Modules extraits" plus bas)
@@ -205,10 +226,10 @@ Trois limites, à connaître :
 
 ### Modules extraits de `server.js`
 
-`server.js` fait encore ~2 400 lignes. Il ne définit plus **aucune route** :
-il branche des modules, qui reçoivent leurs dépendances par injection au
-lieu de les importer. Conséquence directe : ils sont testables sans démarrer
-le serveur — voir `tests/lib.test.js`.
+`server.js` ne définit plus **aucune route** : il branche des modules, qui
+reçoivent leurs dépendances par injection au lieu de les importer. Conséquence
+directe : ils sont testables sans démarrer le serveur — voir
+`tests/lib.test.js`.
 
 **Règle d'injection :** tout ce qui est réaffecté quelque part passe par un
 **getter**, tout ce qui n'est muté que par propriété passe par référence. Une
@@ -216,34 +237,34 @@ référence injectée à l'initialisation devient périmée après une restaurat
 de sauvegarde — c'est le piège que `comptes` et `stats` posent, et la
 raison pour laquelle `getComptes()` / `getStats()` existent.
 
-| Module                      | Rôle                                                                            | Lignes |
-| --------------------------- | ------------------------------------------------------------------------------- | ------ |
-| `lib/config_ia.js`          | Fournisseur, modèles de secours, rotation du dernier modèle répondu             | 181    |
-| `lib/rate_limit.js`         | Fenêtre glissante par IP et par utilisateur, purge périodique                   | 53     |
-| `lib/memoire.js`            | `users/<uid>/`, `memoire.txt` (format plat partagé avec le bot C++)             | 125    |
-| `lib/historique.js`         | `historique_mode<1\|2>.json`, push cloud                                        | 45     |
-| `lib/resume.js`             | Repliage des anciens échanges en tâche de fond                                  | 121    |
-| `lib/pool_ia.js`            | Pool de secours `API_POOL` : ordres de passage, cooldowns, réutilisation sticky | 189    |
-| `lib/keepalive.js`          | Rappel planifié sur `/health` quand personne n'est connecté (anti-veille)       | 107    |
-| `lib/compression.js`        | Compression des réponses (zlib natif) : brotli puis gzip, cache RAM, ETag       | 338    |
-| `lib/ia/gemini.js`          | Transport Gemini, historique envoyé au modèle, reprise sur 429, état de quota   | 371    |
-| `lib/ia/openai.js`          | Fournisseurs compatibles OpenAI (Groq, DeepSeek, Ollama…), même cascade 429     | 283    |
-| `lib/qdrant_faits.js`       | Mémoire vectorielle du savoir (Qdrant) : embeddings injectés ou hachage local   | 423    |
-| `lib/service_bot.js`        | Bot C++ local via HTTP, cache LRU 5 min des messages récurrents                 | 132    |
-| `lib/savoir.js`             | Base de connaissances : SQLite, embeddings + Qdrant, banque de replis           | 641    |
-| `lib/auto_apprentissage.js` | Apprentissage immédiat du message (nom, âge, goûts, « retiens que... »)         | 501    |
-| `lib/recherche.js`          | Recherche d'historique (`?q=`) : sans accents, casse insensible, bornée         | 50     |
-| `lib/recherche_web.js`      | Chercheur web serveur : DuckDuckGo + lecture de pages, faits datés              | 420    |
-| `lib/push.js`               | Web Push : VAPID (RFC 8292) + chiffrement aes128gcm (RFC 8291), zéro dépendance | 333    |
+| Module                      | Rôle                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------- |
+| `lib/config_ia.js`          | Fournisseur, modèles de secours, rotation du dernier modèle répondu             |
+| `lib/rate_limit.js`         | Fenêtre glissante par IP et par utilisateur, purge périodique                   |
+| `lib/memoire.js`            | `users/<uid>/`, `memoire.txt` (format plat partagé avec le bot C++)             |
+| `lib/historique.js`         | `historique_mode<1\|2>.json`, push cloud                                        |
+| `lib/resume.js`             | Repliage des anciens échanges en tâche de fond                                  |
+| `lib/pool_ia.js`            | Pool de secours `API_POOL` : ordres de passage, cooldowns, réutilisation sticky |
+| `lib/keepalive.js`          | Rappel planifié sur `/health` quand personne n'est connecté (anti-veille)       |
+| `lib/compression.js`        | Compression des réponses (zlib natif) : brotli puis gzip, cache RAM, ETag       |
+| `lib/ia/gemini.js`          | Transport Gemini, historique envoyé au modèle, reprise sur 429, état de quota   |
+| `lib/ia/openai.js`          | Fournisseurs compatibles OpenAI (Groq, DeepSeek, Ollama…), même cascade 429     |
+| `lib/qdrant_faits.js`       | Mémoire vectorielle du savoir (Qdrant) : embeddings injectés ou hachage local   |
+| `lib/service_bot.js`        | Bot C++ local via HTTP, cache LRU 5 min des messages récurrents                 |
+| `lib/savoir.js`             | Base de connaissances : SQLite, embeddings + Qdrant, banque de replis           |
+| `lib/auto_apprentissage.js` | Apprentissage immédiat du message (nom, âge, goûts, « retiens que... »)         |
+| `lib/recherche.js`          | Recherche d'historique (`?q=`) : sans accents, casse insensible, bornée         |
+| `lib/recherche_web.js`      | Chercheur web serveur : DuckDuckGo + lecture de pages, faits datés              |
+| `lib/push.js`               | Web Push : VAPID (RFC 8292) + chiffrement aes128gcm (RFC 8291), zéro dépendance |
 
-| Module de routes             | Couvre                                                                      | Lignes |
-| ---------------------------- | --------------------------------------------------------------------------- | ------ |
-| `lib/routes/send.js`         | `/send` — message → réponse, streaming SSE, apprentissage avant prompt      | 367    |
-| `lib/routes/admin.js`        | `/ping`, `/health`, `/connexions`, tout `/admin/*`, `/stats`, `/config-api` | 488    |
-| `lib/routes/compte.js`       | `/register`, `/login`, `/logout`, `/invite`, `/savoir`                      | 229    |
-| `lib/routes/consultation.js` | `/historique`, `/proactif`, `/stats-perso`, `/mode`, `/profil`              | 154    |
-| `lib/routes/push.js`         | `/push/config`, `/push/abonnement`, `/push/essai`, `/push/retirer`          | 76     |
-| `lib/routes/statique.js`     | Site PWA et panneau admin, avec garde-fous de traversée de chemin           | 97     |
+| Module de routes             | Couvre                                                                      |
+| ---------------------------- | --------------------------------------------------------------------------- |
+| `lib/routes/send.js`         | `/send` — message → réponse, streaming SSE, apprentissage avant prompt      |
+| `lib/routes/admin.js`        | `/ping`, `/health`, `/connexions`, tout `/admin/*`, `/stats`, `/config-api` |
+| `lib/routes/compte.js`       | `/register`, `/login`, `/logout`, `/invite`, `/savoir`                      |
+| `lib/routes/consultation.js` | `/historique`, `/proactif`, `/stats-perso`, `/mode`, `/profil`              |
+| `lib/routes/push.js`         | `/push/config`, `/push/abonnement`, `/push/essai`, `/push/retirer`          |
+| `lib/routes/statique.js`     | Site PWA et panneau admin, avec garde-fous de traversée de chemin           |
 
 La couche HTTP est intégralement extraite : Gemini (`lib/ia/gemini.js`, sorti
 le premier car il possède un état transversal — rotation des clés, drapeaux
@@ -363,7 +384,15 @@ Voir `.env.example` (commentaires complets). Principales :
   repartie qui respecterait chaque quota individuel
 - `RATE_SEND_IP`, `RATE_SEND_UID`, `QUOTA_ATTENTE_MAX_MS`, `QUOTA_ATTENTE_MSG_MS`
 - `ADMIN_PSEUDO`, `ADMIN_UID`
-- `JSONBIN_API_KEY`, `JSONBIN_BIN_ID`, `JSONBIN_API_URL`, `JSONBIN_SNAP_MIN_MS`
+- `CF_KV_ACCOUNT_ID`, `CF_KV_NAMESPACE_ID`, `CF_KV_API_TOKEN`, `CF_KV_API_URL`,
+  `STORAGE_SNAP_MIN_MS`
+- `EMAIL_PROVIDER` (`brevo` ou `resend`), `EMAIL_API_KEY`, `EMAIL_FROM`,
+  `EMAIL_FROM_NAME`, `PUBLIC_URL`
+- `FREE_CAP_JOUR`, `PRO_CAP_JOUR`, `INVITE_CAP_JOUR` (quotas journaliers de messages)
+- `FREE_TOKENS_JOUR`, `PRO_TOKENS_JOUR` (plafonds journaliers de tokens, tâches de fond incluses)
+- `FREE_HISTORIQUE_MAX`, `PRO_HISTORIQUE_MAX` (historique conservé par compte)
+- `DON_URL`, `STRIPE_PLUS_MENSUEL_URL`, `STRIPE_PLUS_ANNUEL_URL`,
+  `STRIPE_WEBHOOK_SECRET` (dons et BLAMUNE Plus, facultatifs)
 - `PORT`, `BLAMUNE_DATA_DIR`
 - **Côté bot C++ local** (`bot.exe` lit l'environnement système, pas le `.env`) :
   `BLAMUNE_HOTE` — hôte de la version en ligne qu'un `bot.exe` appelle ;
@@ -379,7 +408,8 @@ Deux entrées existent :
   utilise `bot.exe` et `site/`. Au premier lancement, `ouvrir_bot.bat`
   compile `bot.exe` s'il est absent.
 
-- Site : `http://localhost:8080/`
+- Vitrine publique (tarifs, pitch) : `http://localhost:8080/`
+- Application : `http://localhost:8080/app` — dons : `/soutenir`
 - Admin : `http://localhost:8080/admin`
 - Endpoints : `/ping`, `/health` (health check), `/send`, `/historique`,
   `/register`, `/login`, `/stats`...
@@ -474,8 +504,10 @@ securite, limites).
 ### Render
 
 `render.yaml` decrit le service (runtime Node, plan free). Renseigne
-`JSONBIN_API_KEY` et `JSONBIN_BIN_ID` dans le dashboard (Environment).
-Voir `PUBLICATION.md` et `KEEPALIVE.md`.
+`CF_KV_ACCOUNT_ID`, `CF_KV_NAMESPACE_ID` et `CF_KV_API_TOKEN` dans le
+dashboard (Environment), ainsi que les variables email si tu actives les
+emails transactionnels. Voir `PUBLICATION.md`, `KEEPALIVE.md` et la section
+« Capacite et couts » de `CLOUD.md`.
 
 ### Docker
 
@@ -492,8 +524,9 @@ Deux couches indépendantes :
   normalisée en `PRIMARY KEY` (unicité garantie), transactions atomiques,
   mode `WAL`. `savoir.txt` n'est plus qu'un export lisible (git, bot local).
   Migration : `node migrer_savoir_sqlite.js` (automatique au 1er démarrage).
-- **JSONBin.io** (`storage.js`) : comptes, mémoires, historiques et
-  sauvegarde cloud. Sans `JSONBIN_API_KEY`, ces données sont perdues à chaque
+- **Cloudflare KV** (`storage.js`) : comptes, mémoires, historiques et
+  sauvegarde cloud. Sans les trois variables `CF_KV_ACCOUNT_ID`,
+  `CF_KV_NAMESPACE_ID` et `CF_KV_API_TOKEN`, ces données sont perdues à chaque
   redéploiement.
 
 ## Securite

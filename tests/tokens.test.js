@@ -508,3 +508,52 @@ test('compteur : les tokens en cache sont cumules et exposes', () => {
   assert.strictEqual('cache' in apres.fenetre, false, 'la fenetre glissante oublie le cache');
   assert.strictEqual(apres.jour.cache, 700, 'le jour le garde');
 });
+
+test('compteur : etat journalier persistant, restauration et callback', () => {
+  let t = Date.parse('2026-12-24T10:00:00Z');
+  const enregistres = [];
+  const c = creerCompteurTokens({
+    maintenant: () => t,
+    surModification: (etat) => enregistres.push(etat)
+  });
+  c.noter('u', { entree: 120, sortie: 30, cache: 40 });
+  c.noter('u', { entree: 5, sortie: 7 });
+  c.noter('inv_1', { entree: 1000, sortie: 0 });
+  const etat = c.etatJour();
+  assert.deepStrictEqual(Object.keys(etat).sort(), ['inv_1', 'u']);
+  assert.deepStrictEqual(etat.u, {
+    jour: Math.floor(t / 86400000),
+    entree: 125,
+    sortie: 37,
+    cache: 40,
+    appels: 2
+  });
+  assert.strictEqual(enregistres.length, 3);
+  assert.deepStrictEqual(enregistres[enregistres.length - 1], etat);
+
+  // Restauration dans une nouvelle instance : le jour courant est repris.
+  const c2 = creerCompteurTokens({ maintenant: () => t });
+  assert.strictEqual(c2.restaurer(etat), 2);
+  const r = c2.pourUtilisateur('u');
+  assert.strictEqual(r.jour.entree, 125);
+  assert.strictEqual(r.jour.sortie, 37);
+  assert.strictEqual(r.jour.cache, 40);
+  assert.strictEqual(r.jour.appels, 2);
+  assert.strictEqual(r.total.entree, 125);
+  assert.strictEqual(r.total.sortie, 37);
+
+  // Les entrees d'un autre jour ou invalides sont ignorees.
+  const c3 = creerCompteurTokens({ maintenant: () => t });
+  assert.strictEqual(c3.restaurer({ u: { jour: etat.u.jour - 1, entree: 999, sortie: 1 } }), 0);
+  assert.strictEqual(c3.pourUtilisateur('u'), null);
+  assert.strictEqual(c3.restaurer(null), 0);
+  assert.strictEqual(c3.restaurer('pas-un-objet'), 0);
+
+  // Changement de jour : l'etat en memoire repart a zero.
+  t += 86400000;
+  const rLendemain = c2.pourUtilisateur('u');
+  assert.strictEqual(rLendemain.jour.entree, 0);
+  assert.strictEqual(rLendemain.jour.sortie, 0);
+  assert.strictEqual(rLendemain.jour.appels, 0);
+  assert.deepStrictEqual(c2.etatJour(), {});
+});

@@ -33,7 +33,7 @@ fois 60 s apres le boot.
 ## Ce qui est supprime (par uid)
 
 1. dossier disque `users/<uid>/` (memoire, historiques, etat, resume) ;
-2. copie cloud JSONBin (`storage.supprimerTout`) : historiques + memoire ;
+2. copie cloud KV (`storage.supprimerTout`) : historiques + memoire ;
 3. RAM : `purgerRamUtilisateur(uid)` (file d'extraction, mode prefere,
    historique API tronque, connexions actives) ;
 4. le jeton de `invites.json` est **remplace par une pierre tombale**

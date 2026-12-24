@@ -25,6 +25,46 @@ services:
         sync: false
       - key: CF_KV_API_TOKEN
         sync: false
+      # ---------- Emails transactionnels (recommande) ----------
+      # Sans EMAIL_API_KEY, les liens de reinitialisation et de verification
+      # ne partent pas (le serveur repond normalement, l'echec est trace).
+      # EMAIL_PROVIDER : brevo (defaut) ou resend. Domaine a authentifier.
+      - key: EMAIL_PROVIDER
+        value: brevo
+      - key: EMAIL_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: EMAIL_FROM_NAME
+        value: BLAMUNE
+      - key: PUBLIC_URL
+        value: https://blamune.onrender.com
+      # ---------- Offres, dons (Stripe) et quotas journaliers ----------
+      - key: FREE_CAP_JOUR
+        value: '100'
+      - key: PRO_CAP_JOUR
+        value: '1000'
+      - key: INVITE_CAP_JOUR
+        value: '80'
+      - key: FREE_TOKENS_JOUR
+        value: '500000'
+      - key: PRO_TOKENS_JOUR
+        value: '5000000'
+      - key: FREE_HISTORIQUE_MAX
+        value: '2000'
+      - key: PRO_HISTORIQUE_MAX
+        value: '10000'
+      # Dons et BLAMUNE Plus : a definir dans le dashboard (secrets / URL).
+      # Sans ces variables, /soutenir et le profil servent des pages honnetes
+      # d'attente et l'admin active le plan a la main.
+      - key: DON_URL
+        sync: false
+      - key: STRIPE_PLUS_MENSUEL_URL
+        sync: false
+      - key: STRIPE_PLUS_ANNUEL_URL
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
       # ---------- Reponse IA en ligne (optionnel) ----------
       # Le bot fonctionne a 100 % en local : ces variables ne servent que si
       # tu relies le mode 1 a une API. Voir KEEPALIVE.md.

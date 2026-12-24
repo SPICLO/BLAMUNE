@@ -1,8 +1,8 @@
 # Image de production du serveur BLAMUNE (Node.js + Express).
 # Le bot C++ (bot.cpp) n'est PAS embarque : il tourne dans son propre
 # conteneur (voir Dockerfile.bot et docker-compose.yml).
-# La persistance des donnees est assuree par JSONBin (storage.js) ET par le
-# volume SQLite du savoir (savoir.db).
+# La persistance des donnees est assuree par Cloudflare KV (storage.js, variables
+# CF_KV_*) ET par le volume SQLite du savoir (savoir.db).
 #
 # Base DEBIAN et non alpine : node:sqlite est compile dans Node, mais la
 # bibliotheque SQLite doit exister sur la distribution. Debian (glibc) est

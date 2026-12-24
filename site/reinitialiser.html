@@ -1,0 +1,82 @@
+<!doctype html>
+<html
+  lang="fr"
+  data-titre-fr="Nouveau mot de passe — BLAMUNE"
+  data-titre-en="New password — BLAMUNE"
+  data-description-fr="Choisis un nouveau mot de passe pour ton compte BLAMUNE."
+  data-description-en="Choose a new password for your BLAMUNE account."
+>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef2f9" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1020" />
+    <title>Nouveau mot de passe — BLAMUNE</title>
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="favicon.ico" sizes="any" />
+    <link rel="stylesheet" href="legal.css" />
+    <script defer src="legal.js"></script>
+    <script defer src="reinitialiser.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#contenu"
+      ><span data-langue-texte="fr">Aller au contenu</span
+      ><span data-langue-texte="en" hidden>Skip to content</span></a
+    >
+
+    <header class="legal-entete">
+      <a class="legal-marque" href="/">
+        <img src="logo-repos.svg" alt="" />
+        <span>BLAMUNE</span>
+      </a>
+      <nav class="legal-langue" aria-label="Langue / Language">
+        <button type="button" data-langue="fr" aria-pressed="true" lang="fr">Français</button>
+        <button type="button" data-langue="en" aria-pressed="false" lang="en">English</button>
+      </nav>
+      <a class="legal-retour" href="/">
+        <span data-langue-texte="fr">← Retour à BLAMUNE</span>
+        <span data-langue-texte="en" hidden>← Back to BLAMUNE</span>
+      </a>
+    </header>
+
+    <main class="legal-page" id="contenu">
+      <article data-langue-contenu="fr" lang="fr">
+        <h1>Nouveau mot de passe</h1>
+        <p class="legal-meta">Le lien est valable 30 minutes et ne fonctionne qu'une seule fois.</p>
+        <form id="formReset" class="legal-form" novalidate>
+          <label for="nouveauMdp">Nouveau mot de passe</label>
+          <input
+            id="nouveauMdp"
+            name="mdp"
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            maxlength="200"
+            required
+          />
+          <button type="submit" id="btnReset">Choisir ce mot de passe</button>
+          <p id="msgReset" class="legal-form-msg" role="status" aria-live="polite"></p>
+        </form>
+      </article>
+
+      <article data-langue-contenu="en" lang="en" hidden>
+        <h1>New password</h1>
+        <p class="legal-meta">The link is valid for 30 minutes and can be used only once.</p>
+        <form id="formResetEn" class="legal-form" novalidate>
+          <label for="nouveauMdpEn">New password</label>
+          <input
+            id="nouveauMdpEn"
+            name="mdp"
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            maxlength="200"
+            required
+          />
+          <button type="submit" id="btnResetEn">Set this password</button>
+          <p id="msgResetEn" class="legal-form-msg" role="status" aria-live="polite"></p>
+        </form>
+      </article>
+    </main>
+  </body>
+</html>

@@ -2886,6 +2886,17 @@ html.console .auth-box::before {
   animation: profilLigne 0.3s ease both;
 }
 
+.profil-badge-plus {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgb(var(--accent-rgb) / 0.16);
+  border: 1px solid rgb(var(--accent-rgb) / 0.45);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.75rem;
+}
+
 /* --- Pied : Enregistrer (accent) + Tout oublier (danger discret) --- */
 .profil-pied {
   display: flex;
