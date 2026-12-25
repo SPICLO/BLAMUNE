@@ -183,7 +183,8 @@ test('stripe : checkout mensuel, annuel, metadata et compte inconnu', () => {
           client_reference_id: 'u1-mo',
           created: sec,
           customer: 'cus_1',
-          subscription: 'sub_1'
+          subscription: 'sub_1',
+          payment_status: 'paid'
         }
       }
     },
@@ -203,7 +204,9 @@ test('stripe : checkout mensuel, annuel, metadata et compte inconnu', () => {
       id: 'evt_2',
       type: 'checkout.session.completed',
       created: sec,
-      data: { object: { client_reference_id: 'u2-an', created: sec } }
+      data: {
+        object: { client_reference_id: 'u2-an', created: sec, payment_status: 'paid' }
+      }
     },
     comptes,
     maintenant
@@ -216,7 +219,13 @@ test('stripe : checkout mensuel, annuel, metadata et compte inconnu', () => {
       id: 'evt_3',
       type: 'checkout.session.completed',
       created: sec,
-      data: { object: { metadata: { uid: 'u3', duree: 'an' }, created: sec } }
+      data: {
+        object: {
+          metadata: { uid: 'u3', duree: 'an' },
+          created: sec,
+          payment_status: 'no_payment_required'
+        }
+      }
     },
     comptes,
     maintenant
@@ -229,7 +238,9 @@ test('stripe : checkout mensuel, annuel, metadata et compte inconnu', () => {
       id: 'evt_4',
       type: 'checkout.session.completed',
       created: sec,
-      data: { object: { client_reference_id: 'inconnu-mo', created: sec } }
+      data: {
+        object: { client_reference_id: 'inconnu-mo', created: sec, payment_status: 'paid' }
+      }
     },
     comptes,
     maintenant
@@ -240,6 +251,80 @@ test('stripe : checkout mensuel, annuel, metadata et compte inconnu', () => {
     'ignore'
   );
   assert.strictEqual(appliquerEvenementStripe(null, comptes, maintenant).action, 'ignore');
+});
+
+test('stripe : paiement non encaisse ignore, encaissement asynchrone active', () => {
+  const maintenant = Date.parse('2026-12-23T12:00:00Z');
+  const sec = Math.floor(maintenant / 1000);
+  const comptes = {
+    u1: { uid: 'u1', plan: 'free' },
+    u2: { uid: 'u2', plan: 'free' },
+    u3: { uid: 'u3', plan: 'free' }
+  };
+
+  const nonPaye = appliquerEvenementStripe(
+    {
+      type: 'checkout.session.completed',
+      created: sec,
+      data: {
+        object: {
+          client_reference_id: 'u1-mo',
+          created: sec,
+          payment_status: 'unpaid'
+        }
+      }
+    },
+    comptes,
+    maintenant
+  );
+  assert.strictEqual(nonPaye.action, 'ignore', 'session non payee ne doit rien activer');
+  assert.strictEqual(comptes.u1.plan, 'free');
+  assert.strictEqual(comptes.u1.planExpire, undefined);
+
+  const statutAbsent = appliquerEvenementStripe(
+    {
+      type: 'checkout.session.completed',
+      created: sec,
+      data: { object: { client_reference_id: 'u2-mo', created: sec } }
+    },
+    comptes,
+    maintenant
+  );
+  assert.strictEqual(statutAbsent.action, 'ignore', 'statut de paiement absent = refuse');
+  assert.strictEqual(comptes.u2.plan, 'free');
+
+  const echec = appliquerEvenementStripe(
+    {
+      type: 'checkout.session.async_payment_failed',
+      created: sec,
+      data: { object: { client_reference_id: 'u1-mo', created: sec } }
+    },
+    comptes,
+    maintenant
+  );
+  assert.strictEqual(echec.action, 'ignore');
+  assert.strictEqual(comptes.u1.plan, 'free');
+
+  const succes = appliquerEvenementStripe(
+    {
+      type: 'checkout.session.async_payment_succeeded',
+      created: sec,
+      data: {
+        object: {
+          client_reference_id: 'u3-an',
+          created: sec,
+          customer: 'cus_3',
+          subscription: 'sub_3'
+        }
+      }
+    },
+    comptes,
+    maintenant
+  );
+  assert.strictEqual(succes.action, 'active');
+  assert.strictEqual(comptes.u3.plan, 'pro');
+  assert.strictEqual(comptes.u3.planExpire, new Date((sec + 366 * 86400) * 1000).toISOString());
+  assert.strictEqual(comptes.u3.stripeSubscriptionId, 'sub_3');
 });
 
 test('stripe : rejeu et evenement ancien ignores', () => {
@@ -259,7 +344,9 @@ test('stripe : rejeu et evenement ancien ignores', () => {
     {
       type: 'checkout.session.completed',
       created: sec - 1,
-      data: { object: { client_reference_id: 'u1-mo', created: sec + 9999 } }
+      data: {
+        object: { client_reference_id: 'u1-mo', created: sec + 9999, payment_status: 'paid' }
+      }
     },
     comptes,
     maintenant
@@ -524,7 +611,8 @@ test('routes paiement : config publique, soutenir et webhook signe', async () =>
           client_reference_id: 'u1-an',
           created: Math.floor(Date.now() / 1000),
           customer: 'cus_route',
-          subscription: 'sub_route'
+          subscription: 'sub_route',
+          payment_status: 'paid'
         }
       }
     };
