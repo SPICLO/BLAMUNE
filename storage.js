@@ -17,7 +17,8 @@ const http = require('http');
 const path = require('path');
 
 if (process.env.NODE_ENV !== 'test') {
-  require('dotenv').config({ path: path.join(__dirname, '.env'), quiet: true });
+  const cheminEnv = process.env.BLAMUNE_ENV_FILE || path.join(__dirname, '.env');
+  require('dotenv').config({ path: cheminEnv, quiet: true });
 }
 
 const CF_KV_ACCOUNT_ID = (process.env.CF_KV_ACCOUNT_ID || '').trim();

@@ -5,7 +5,8 @@ const path = require('path');
 // Charge d'abord l'eventuel fichier .env : il peut modifier process.env
 // avant que storage.js et server.js ne lisent les variables de configuration.
 if (process.env.NODE_ENV !== 'test') {
-  require('dotenv').config({ path: path.join(__dirname, '.env'), quiet: true });
+  const cheminEnv = process.env.BLAMUNE_ENV_FILE || path.join(__dirname, '.env');
+  require('dotenv').config({ path: cheminEnv, quiet: true });
 }
 const http = require('http');
 const storage = require('./storage');

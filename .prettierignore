@@ -47,6 +47,9 @@ agent/
 .agents/
 .claude/
 .codex/
+.opencode/
+graphify-out/
+AGENTS.md
 
 # Outillage importe sous .github (skills impeccable) et bundles vendus.
 .github/skills/

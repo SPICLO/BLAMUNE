@@ -146,6 +146,8 @@ export default [
       '.agents/**',
       '.claude/**',
       '.codex/**',
+      '.opencode/**',
+      'graphify-out/**',
       '.github/skills/**',
       // Coquilles natives Capacitor : contenu genere (dont une copie de
       // site/) et projets Gradle/Xcode, pas du code du depot.

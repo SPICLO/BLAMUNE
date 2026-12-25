@@ -51,7 +51,7 @@ const REMPLACEMENTS = [
   ['Â½', '½'],
   ['Â¼', '¼'],
   ['Â¿', '¿'],
-  ['Â¡', '¡'],
+  ['Â¡', '¡']
 ];
 
 function corrigerContenu(contenu) {

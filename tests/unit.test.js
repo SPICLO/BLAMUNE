@@ -430,6 +430,8 @@ test('configuration locale : .env est pris en compte dans server.js', () => {
   const code = lire('server.js');
   const pkg = JSON.parse(lire('package.json'));
   assert.ok(code.includes("require('dotenv').config"), 'server.js ne charge pas .env');
+  assert.ok(code.includes('BLAMUNE_ENV_FILE'), 'server.js ignore BLAMUNE_ENV_FILE');
+  assert.ok(lire('storage.js').includes('BLAMUNE_ENV_FILE'), 'storage.js ignore BLAMUNE_ENV_FILE');
   assert.ok(pkg.dependencies?.dotenv, 'dotenv absent de package.json');
 });
 

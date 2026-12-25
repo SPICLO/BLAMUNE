@@ -64,6 +64,9 @@ afficher_cles_render.bat
 /.github/skills/
 /.github/agents/
 /.github/hooks/
+/.opencode/
+/graphify-out/
+/AGENTS.md
 
 # Proxy DeepSeek web -> API OpenAI (projet externe, jamais versionne ici :
 # il contient deepseek-auth.json qui vaut les cookies du compte, et un
