@@ -162,6 +162,27 @@ test('KV : etat journalier de tokens aller-retour', async () => {
   }
 });
 
+test('KV : premier PUT autorise sur un cloud vierge meme sans initialiser()', async () => {
+  const s = fauxServeur();
+  const url = await s.url;
+  const { storage, restaurer } = chargerStorage({
+    CF_KV_ACCOUNT_ID: 'acc123',
+    CF_KV_NAMESPACE_ID: 'ns456',
+    CF_KV_API_TOKEN: 'jeton',
+    CF_KV_API_URL: url
+  });
+  try {
+    storage.setComptes({ u1: { pseudo: 'Nouveau' } });
+    await storage.sauvegarderFinale();
+    assert.ok(s.etat.puts >= 1, 'le 404 (cloud vierge) doit autoriser le PUT initial');
+    assert.equal(storage.etatSauvegarde().nbEchecs, 0);
+    assert.equal(JSON.parse(s.etat.valeur).comptes.u1.pseudo, 'Nouveau');
+  } finally {
+    restaurer();
+    s.etat.valeur = null;
+  }
+});
+
 test('KV : sauvegarde jamais d un disque vide avant restauration', async () => {
   // Serveur qui REFUSE toujours de servir une valeur (reponse 200 vide) :
   // la lecture "reussit" mais ne rend rien d'exploitable... cas limite

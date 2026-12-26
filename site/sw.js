@@ -1,5 +1,5 @@
 // BLAMUNE Service Worker - offline cache + notifications push
-const CACHE = 'blamune-v38';
+const CACHE = 'blamune-v39';
 const ASSETS = [
   '/',
   '/app',
@@ -62,6 +62,7 @@ self.addEventListener('fetch', (e) => {
     url.pathname.startsWith('/invite') ||
     url.pathname.startsWith('/logout') ||
     url.pathname.startsWith('/profil') ||
+    url.pathname === '/preferences' ||
     url.pathname.startsWith('/stats') ||
     url.pathname.startsWith('/push') ||
     url.pathname.startsWith('/admin') ||
@@ -83,8 +84,10 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(e.request)
         .then((r) => {
-          const clone = r.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, clone));
+          if (r && r.ok) {
+            const clone = r.clone();
+            caches.open(CACHE).then((c) => c.put(e.request, clone));
+          }
           return r;
         })
         .catch(() => caches.match(e.request))

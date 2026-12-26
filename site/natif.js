@@ -45,8 +45,12 @@
   };
   var liens = document.querySelectorAll('a[href]');
   for (var i = 0; i < liens.length; i++) {
-    var cible = CARTE_LEGALE[liens[i].getAttribute('href')];
-    if (cible) liens[i].setAttribute('href', cible);
+    var href = liens[i].getAttribute('href') || '';
+    var coupe = href.indexOf('?');
+    var chemin = coupe >= 0 ? href.substring(0, coupe) : href;
+    var cible = CARTE_LEGALE[chemin];
+    // Conserve ?token=... (lien de reinitialisation de mot de passe).
+    if (cible) liens[i].setAttribute('href', cible + (coupe >= 0 ? href.substring(coupe) : ''));
   }
 
   // fetch relatif -> absolu. Les URLs deja absolues (IA de secours

@@ -35,6 +35,12 @@ soumission.
   `/cookies` (`site/confidentialite.html`, `site/conditions.html`,
   `site/cookies.html`, `site/legal.css`, `site/legal.js`), liées depuis l'écran
   d'authentification, le profil et les pieds de page légaux.
+- **Réinitialisation du mot de passe dans la WebView** : `site/reinitialiser.html`
+  charge `natif.js`, garde le `?token=` du lien et appelle l'API distante.
+- **Export de l'historique** : dans l'application native, le fichier passe par
+  le partage système (Web Share avec fichier) s'il est disponible ; sinon un
+  message clair invite à ouvrir BLAMUNE dans un navigateur (la WebView ne
+  télécharge pas `<a download>`).
 
 > Le code source du site reste **unique** : `site/`. `cap sync` le copie dans
 > les plateformes natives. Ne jamais modifier la copie dans `android/`.

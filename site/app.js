@@ -220,17 +220,11 @@ async function migrerSession() {
 var dernierMessageMoi = '';
 
 function envoyerAvis(avis, msg, reponse, motif) {
-  var ah = authHeaders();
   var corps = { avis: avis, msg: msg || '', reponse: reponse || '' };
   if (motif) corps.motif = motif;
   return fetch('/avis', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-EGO': ah['X-EGO'] || '',
-      'X-UID': ah['X-UID'] || '',
-      'X-Jeton': ah['X-Jeton'] || ''
-    },
+    headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
     body: JSON.stringify(corps)
   })
     .then(function (r) {
@@ -2932,6 +2926,12 @@ async function envoyer() {
         );
         lireVoix(texteLocal);
       } else {
+        // Le repli direct a pu commencer une bulle avant d'echouer : on la
+        // retire avec le message utilisateur pour ne pas laisser d'orpheline.
+        if (bulleBot) {
+          bulleBot.remove();
+          bulleBot = null;
+        }
         if (msgNode) msgNode.remove();
         // Message remis dans le champ pour pouvoir le renvoyer — sauf si
         // l'utilisateur a deja commence autre chose pendant l'attente.
@@ -3483,10 +3483,40 @@ function exporterHistorique() {
         lignes.push(String(m.texte || '').trim());
         lignes.push('');
       }
-      var blob = new Blob([lignes.join('\n')], { type: 'text/plain;charset=utf-8' });
+      var nomFichier = 'BLAMUNE-conversation-' + new Date().toISOString().substring(0, 10) + '.txt';
+      var texte = lignes.join('\n');
+      if (estApplicationNative()) {
+        // Dans la WebView Capacitor, <a download> ne telecharge rien : on
+        // passe par le partage natif quand il sait partager un fichier.
+        var fichier = null;
+        try {
+          if (typeof window.File === 'function') {
+            fichier = new window.File([texte], nomFichier, { type: 'text/plain' });
+          }
+        } catch (e) {}
+        if (
+          fichier &&
+          navigator.share &&
+          navigator.canShare &&
+          navigator.canShare({ files: [fichier] })
+        ) {
+          navigator
+            .share({ files: [fichier], title: nomFichier })
+            .then(function () {
+              afficherToastDeco('Historique partage : ' + liste.length + ' bulles.', 'ok');
+            })
+            .catch(function () {});
+          return;
+        }
+        afficherToastDeco(
+          "Export indisponible dans l'application : ouvre BLAMUNE dans un navigateur pour telecharger l'historique."
+        );
+        return;
+      }
+      var blob = new Blob([texte], { type: 'text/plain;charset=utf-8' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'BLAMUNE-conversation-' + new Date().toISOString().substring(0, 10) + '.txt';
+      a.download = nomFichier;
       document.body.appendChild(a);
       a.click();
       a.remove();

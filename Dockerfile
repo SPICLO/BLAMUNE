@@ -29,6 +29,9 @@
 FROM node:22-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392
 
 ENV NODE_ENV=production
+# Les donnees vivent dans le volume nomme /data (voir docker-compose.yml),
+# le code reste dans /app : une reconstruction met vraiment l'image a jour.
+ENV BLAMUNE_DATA_DIR=/data
 
 WORKDIR /app
 
@@ -42,20 +45,22 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --chown=node:node . .
 
 # Dossiers d'ecriture du serveur (donnees locales, logs, sauvegardes) et
-# point de montage du savoir partage avec le bot. Le volume nomme
-# server_data:/app est initialise depuis l'image : l'ownership node:node est
-# donc recopie, et le processus n'a plus besoin de root pour ecrire.
-RUN mkdir -p /app/users /app/logs /app/backups /savoir \
- && chown -R node:node /app /savoir
+# point de montage du savoir partage avec le bot. /data est initialise
+# depuis l'image (volume nomme server_data:/data) : l'ownership node:node
+# est donc recopie, et le processus n'a plus besoin de root pour ecrire.
+RUN mkdir -p /data/users /data/logs /data/backups /savoir \
+ && cp savoir.txt vocabulaire.txt replis.txt /data/ \
+ && chown -R node:node /app /data /savoir
 
 ENV PORT=8080
 EXPOSE 8080
 
-# Jamais root dans le conteneur : le serveur n'a besoin que de /app et
+# Jamais root dans le conteneur : le serveur n'a besoin que de /data et
 # /savoir. Les volumes montes conservent l'ownership ci-dessus.
 USER node
 
+# node:22-slim n'embarque ni wget ni curl : la sonde passe par fetch natif.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:8080/ping || exit 1
+  CMD node -e "fetch('http://127.0.0.1:8080/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 CMD ["node", "server.js"]

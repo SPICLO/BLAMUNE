@@ -711,7 +711,7 @@ test('cache du service worker : la version suit les fichiers du site', () => {
   const sw = lire('site/sw.js');
   assert.ok(/const CACHE = 'blamune-v\d+';/.test(sw), 'nom de cache introuvable');
   assert.ok(
-    sw.includes("'blamune-v38'"),
+    sw.includes("'blamune-v39'"),
     'le cache doit etre bumpe quand style.css, app.js et index.html changent'
   );
 });
@@ -744,4 +744,119 @@ test('tests de securite : integres a npm test et doublon supprime', () => {
     !fs.existsSync(path.join(RACINE, 'tests/lib.securite.test.js')),
     'le doublon tests/lib.securite.test.js doit etre supprime'
   );
+});
+
+// ---------------------------------------------------------------------
+// POINT 5 : coquille native, cache SW, Docker et robustesse client
+// ---------------------------------------------------------------------
+
+test('avis : envoie X-Session comme tous les autres appels authentifies', () => {
+  const app = lire('site/app.js');
+  const debut = app.indexOf('function envoyerAvis');
+  const fin = app.indexOf('// Signalement d', debut);
+  assert.ok(debut !== -1 && fin > debut, 'envoyerAvis introuvable');
+  const bloc = app.slice(debut, fin);
+  assert.ok(
+    bloc.includes("Object.assign({ 'Content-Type': 'application/json' }, authHeaders())"),
+    'les en-tetes doivent venir de authHeaders()'
+  );
+  assert.ok(!bloc.includes("'X-Jeton'"), 'ne pas recopier les en-tetes a la main');
+});
+
+test('service worker : /preferences hors cache et navigation seulement si ok', () => {
+  const sw = lire('site/sw.js');
+  assert.ok(sw.includes("url.pathname === '/preferences'"), '/preferences doit etre ignore');
+  const nav = sw.slice(sw.indexOf("if (e.request.mode === 'navigate')"), sw.indexOf('// Assets'));
+  assert.ok(
+    nav.includes('if (r && r.ok)'),
+    'une navigation en erreur ne doit pas etre mise en cache'
+  );
+  assert.ok(
+    /r\.ok\)\s*\{\s*const clone = r\.clone\(\);/.test(nav),
+    'cache.put conditionnel absent'
+  );
+});
+
+test('admin : deconnexion revoque la session serveur et champs etiquetes', () => {
+  const adminJs = lire('admin/admin.js');
+  const debut = adminJs.indexOf("document.getElementById('btnLogout').onclick");
+  const fin = adminJs.indexOf("document.getElementById('btnChangeMdp').onclick", debut);
+  assert.ok(debut !== -1 && fin > debut, 'gestionnaire de deconnexion introuvable');
+  const bloc = adminJs.slice(debut, fin);
+  assert.ok(bloc.includes("fetch(API + '/logout'"), 'la deconnexion doit appeler /logout');
+  assert.ok(bloc.includes('keepalive: true'), 'la requete doit survivre au rechargement');
+  assert.ok(bloc.indexOf('/logout') < bloc.indexOf("localStorage.removeItem('dashmin_token')"));
+
+  const html = lire('admin/admin.html');
+  for (const id of [
+    'loginPseudo',
+    'loginMdp',
+    'savoirMettreCle',
+    'savoirMettreReponse',
+    'nouveauMdp'
+  ]) {
+    assert.ok(
+      new RegExp(`id="${id}"[^>]*aria-label=`).test(html) ||
+        new RegExp(`aria-label="[^"]*"[^>]*id="${id}"`).test(html),
+      'champ admin sans aria-label : ' + id
+    );
+  }
+});
+
+test('natif : reinitialisation du mot de passe chargee et ?token= conserve', () => {
+  const html = lire('site/reinitialiser.html');
+  assert.ok(html.indexOf('src="natif.js"') < html.indexOf('src="reinitialiser.js"'));
+  const natif = lire('site/natif.js');
+  assert.ok(natif.includes("href.indexOf('?')"), 'le query string doit etre separe');
+  assert.ok(natif.includes('href.substring(coupe)'), 'le query string doit etre conserve');
+});
+
+test('export historique natif : partage systeme ou message clair, pas de faux succes', () => {
+  const app = lire('site/app.js');
+  const debut = app.indexOf('function exporterHistorique');
+  const fin = app.indexOf('(function initBoutonExport', debut);
+  assert.ok(debut !== -1 && fin > debut, 'exporterHistorique introuvable');
+  const bloc = app.slice(debut, fin);
+  assert.ok(bloc.includes('estApplicationNative()'), 'branche native absente');
+  assert.ok(bloc.includes('navigator.share'), 'Web Share non tente');
+  assert.ok(bloc.includes('navigator.canShare'), 'capacite de partage non verifiee');
+  assert.ok(bloc.includes('Export indisponible'), 'message de repli natif absent');
+});
+
+test('repli IA direct : la bulle orpheline est retiree avec le message', () => {
+  const app = lire('site/app.js');
+  const debut = app.indexOf('var local = await tenterIAEnLigne(direct);');
+  const fin = app.indexOf('} catch (e) {', debut);
+  assert.ok(debut !== -1 && fin > debut, 'bloc de repli introuvable');
+  const bloc = app.slice(debut, fin);
+  assert.ok(
+    /if \(bulleBot\)[\s\S]{0,80}bulleBot\.remove\(\)/.test(bloc),
+    'bulle orpheline non retiree'
+  );
+});
+
+test('docker : donnees hors du code, sonde sans wget, ressources statiques', () => {
+  const dockerfile = lire('Dockerfile');
+  assert.ok(dockerfile.includes('ENV BLAMUNE_DATA_DIR=/data'));
+  assert.ok(!/HEALTHCHECK[\s\S]*\bwget\b/.test(dockerfile), 'wget absent de node:22-slim');
+  assert.ok(
+    /HEALTHCHECK[\s\S]*node -e "fetch\('http:\/\/127\.0\.0\.1:8080\/ping'\)/.test(dockerfile)
+  );
+
+  const bot = lire('Dockerfile.bot');
+  assert.ok(bot.includes('bot_data:/data') || bot.includes('chown -R 10001:10001 /app /data'));
+  assert.ok(bot.includes('"--bot", "/app/bot", "--repertoire", "/data"'));
+
+  const compose = lire('docker-compose.yml');
+  assert.ok(compose.includes('server_data:/data'), 'server_data ne doit pas masquer /app');
+  assert.ok(compose.includes('bot_data:/data'), 'bot_data ne doit pas masquer /app');
+  assert.ok(compose.includes("BLAMUNE_DATA_DIR: '/data'"));
+  assert.ok(!/^\s*-\s*(server_data|bot_data):\/app\s*$/m.test(compose));
+
+  const srv = lire('server.js');
+  assert.ok(
+    srv.includes('function dossierRessource(nom)'),
+    'fallback des dossiers statiques absent'
+  );
+  assert.ok(!srv.includes("path.join(RACINE, 'site')"), 'siteDir ne doit plus dependre de RACINE');
 });

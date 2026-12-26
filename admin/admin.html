@@ -21,6 +21,7 @@
             type="text"
             id="loginPseudo"
             placeholder="Pseudo"
+            aria-label="Pseudo"
             autocomplete="username"
             required
           />
@@ -28,6 +29,7 @@
             type="password"
             id="loginMdp"
             placeholder="Mot de passe"
+            aria-label="Mot de passe"
             autocomplete="current-password"
             required
           />
@@ -145,6 +147,7 @@
               type="text"
               id="savoirMettreCle"
               placeholder="cle (sujet)"
+              aria-label="Cle (sujet)"
               maxlength="100"
               title="Sujet du fait a corriger ou ajouter"
             />
@@ -152,6 +155,7 @@
               type="text"
               id="savoirMettreReponse"
               placeholder="reponse du fait"
+              aria-label="Reponse du fait"
               maxlength="500"
               title="Texte servi aux visiteurs"
             />
@@ -237,6 +241,7 @@
               id="nouveauMdp"
               minlength="8"
               placeholder="Nouveau mot de passe (8+ chars)"
+              aria-label="Nouveau mot de passe"
               class="champ-mdp"
             />
             <button id="btnChangeMdp" class="btn-secondary" type="button">Changer</button>

@@ -104,7 +104,7 @@ services:
       BOT_NOM: 'Visiteur'
       BOT_NOM_BOT: 'BLAMUNE'
     volumes:
-      - bot_data:/app
+      - bot_data:/data
       # savoir.txt en LECTURE SEULE : le serveur est le seul ecrivain.
       - savoir_export:/savoir:ro
 
@@ -128,6 +128,8 @@ services:
     environment:
       PORT: '8080'
       NODE_ENV: 'production'
+      # Donnees hors du code : le volume /data ne masque pas /app.
+      BLAMUNE_DATA_DIR: '/data'
 
       # --- Ollama local (primaire, illimite) ---
       API_PROVIDER: 'ollama'
@@ -149,7 +151,7 @@ services:
       ADMIN_PSEUDO: '${ADMIN_PSEUDO:-admin}'
 
     volumes:
-      - server_data:/app
+      - server_data:/data
       # Export du savoir partage avec le bot (lecture seule pour le bot).
       - savoir_export:/savoir
 

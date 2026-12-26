@@ -63,6 +63,12 @@ docker compose logs -f
 Au premier démarrage, `ollama-init` télécharge `qwen2.5:3b` et le préchauffe.
 Le site répond sur le port `8080`.
 
+Volumes nommés : `server_data` est monté sur `/data` (données du serveur,
+`BLAMUNE_DATA_DIR=/data`), `bot_data` sur `/data` (données apprises du bot) et
+`savoir_export` sur `/savoir` (export `savoir.txt` partagé). Le code reste
+dans `/app` : `docker compose up -d --build` met vraiment l'image à jour sans
+masquer les fichiers.
+
 ---
 
 ## 4. Optimisations de latence déjà appliquées
@@ -169,7 +175,7 @@ Le bot Windows local pousse ses connaissances vers `/savoir` (route
 - Le bot (`8090`) n'est joignable que depuis le réseau Docker interne.
 - Les deux conteneurs tournent en **utilisateur non-root** (`node` pour le
   serveur, UID `10001` pour le bot) : un processus compromis ne peut pas
-  écrire hors de `/app` et de `/savoir`.
+  écrire hors de `/data` et de `/savoir`.
 - Les secrets (`.env.securise`, clés VAPID, Cloudflare KV, email) vivent dans `local/`,
   ignoré par git et exclu du contexte Docker. Ne les remontez jamais à la
   racine du dépôt.

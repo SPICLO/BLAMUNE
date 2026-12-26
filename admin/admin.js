@@ -113,7 +113,14 @@ function initDashboard() {
     document.getElementById('btnReload').onclick = function () {
       window.location.reload();
     };
-    document.getElementById('btnLogout').onclick = function () {
+    document.getElementById('btnLogout').onclick = async function () {
+      try {
+        await fetch(API + '/logout', {
+          method: 'POST',
+          headers: sessionHeaders(),
+          keepalive: true
+        });
+      } catch (e) {}
       localStorage.removeItem('dashmin_token');
       localStorage.removeItem('dashmin_uid');
       localStorage.removeItem('dashmin_pseudo');

@@ -79,11 +79,8 @@ function requeteBrute(port, chemin, entetes) {
 (async () => {
   const port = await librePort();
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'blamune-smoke-'));
-  // Les fichiers statiques sont servis depuis RACINE (= BLAMUNE_DATA_DIR).
-  // Sans cette recopie, site/ et admin/ seraient absents du dossier de test
-  // et les assertions sur les assets tomberaient a tort.
-  fs.cpSync(path.join(RACINE, 'site'), path.join(dataDir, 'site'), { recursive: true });
-  fs.cpSync(path.join(RACINE, 'admin'), path.join(dataDir, 'admin'), { recursive: true });
+  // Donnees isolees dans dataDir, sans copie de site/ ni admin/ : le serveur
+  // doit servir le code depuis __dirname (comme dans Docker avec /data).
   const env = Object.assign({}, process.env, {
     NODE_ENV: 'test',
     PORT: String(port),

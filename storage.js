@@ -199,8 +199,9 @@ async function sauvegarderTout() {
     // la file reste vivante, et l'ecriture utilisateur suivante rearme.
     if (!kvLuAuMoinsUneFois) {
       const lu = await chargerDuCloud();
-      if (!lu) {
-        // Un 404 a deja mis kvLuAuMoinsUneFois : ici c'est un VRAI echec.
+      // Un 404 (cloud vierge) a mis kvLuAuMoinsUneFois : le PUT initial est
+      // alors legitime. Seul un vrai echec de lecture ajourne l'ecriture.
+      if (!lu && !kvLuAuMoinsUneFois) {
         derniereErreur = 'KV jamais charge avec succes : PUT ajourne';
         echecSauvegarde += 1;
         planifierSauvegarde(Math.min(SAVE_DELAY * echecSauvegarde * echecSauvegarde, 60000));

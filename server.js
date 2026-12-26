@@ -273,6 +273,13 @@ const RACINE = process.env.BLAMUNE_DATA_DIR
   ? path.resolve(process.env.BLAMUNE_DATA_DIR)
   : __dirname;
 
+// Le code (site/, admin/) vit a cote de server.js. Dans les tests isoles,
+// BLAMUNE_DATA_DIR peut contenir sa propre copie, qui reste prioritaire.
+function dossierRessource(nom) {
+  const dansDonnees = path.join(RACINE, nom);
+  return fs.existsSync(dansDonnees) ? dansDonnees : path.join(__dirname, nom);
+}
+
 // ==================== JOURNAL DES ERREURS ====================
 // Sur Render la console est ephemere : on garde aussi les 500 dernieres
 // erreurs sur disque pour pouvoir diagnostiquer un plantage apres coup.
@@ -3038,7 +3045,7 @@ creerRoutesPaiement(app, {
   sauvegarderComptes,
   loggerErreur,
   env: process.env,
-  siteDir: path.join(RACINE, 'site'),
+  siteDir: dossierRessource('site'),
   checkRateLimit,
   getIp
 });
@@ -3046,8 +3053,8 @@ creerRoutesPaiement(app, {
 // Fichiers statiques (site PWA + panneau admin) :
 // implementation dans lib/routes/statique.js.
 creerRoutesStatique(app, {
-  siteDir: path.join(RACINE, 'site'),
-  adminDir: path.join(RACINE, 'admin'),
+  siteDir: dossierRessource('site'),
+  adminDir: dossierRessource('admin'),
   // Grade anti-boucle : un robot ou un moniteur externe qui reteléchargerait
   // les memes fichiers minute apres minute brulerait la bande passante du
   // mois en quelques jours. Un vrai navigateur charge ~12 fichiers par page :
@@ -3120,6 +3127,8 @@ storage
           console.log(`[BLAMUNE] ${Object.keys(comptes).length} comptes restaures depuis le cloud`);
         }
       }
+    } else if (storage.estConfigure()) {
+      console.log('[BLAMUNE] Cloud KV configure mais vide ou injoignable au demarrage');
     } else {
       console.log('[BLAMUNE] Mode fichier local (variables CF_KV_* absentes)');
     }
