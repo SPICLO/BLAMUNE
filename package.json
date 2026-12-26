@@ -20,10 +20,10 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node tests/run.js",
+    "test": "node tests/run.js && node --test tests/int.securite.test.js",
     "test:e2e": "node tests/routes_smoke.test.js && node tests/e2e_purge.test.js",
     "test:all": "npm run lint && npm run test:unit && npm test && npm run test:e2e",
-    "test:unit": "node --test tests/unit.test.js tests/session.test.js tests/lib.test.js tests/journal_erreurs.test.js tests/pool_ia.test.js tests/qdrant_faits.test.js tests/recherche_web.test.js tests/gardiens.test.js tests/tokens.test.js tests/persona.test.js tests/purge_invites.test.js tests/ecritures.test.js tests/etat_embeddings.test.js tests/savoir_validation.test.js tests/invite_nonce.test.js tests/qualite_savoir.test.js tests/lib.securite.1.test.js tests/lib.securite.2.test.js tests/lib.securite.3.test.js tests/lib.validation.1.test.js tests/lib.validation.2.test.js tests/envoi_ordres.test.js tests/messages_propres.test.js tests/saturation.test.js tests/identite_annee.test.js tests/storage_kv.test.js tests/utilitaires.test.js tests/register_regles.test.js tests/json_fichier.test.js tests/arret_propre.test.js tests/ecritures_tracees.test.js tests/timing.test.js tests/admin_regle.test.js tests/avis.test.js tests/consultation_profil.test.js tests/plans_email.test.js tests/monetisation.test.js",
+    "test:unit": "node --test tests/unit.test.js tests/session.test.js tests/lib.test.js tests/journal_erreurs.test.js tests/pool_ia.test.js tests/qdrant_faits.test.js tests/recherche_web.test.js tests/gardiens.test.js tests/tokens.test.js tests/persona.test.js tests/purge_invites.test.js tests/ecritures.test.js tests/etat_embeddings.test.js tests/savoir_validation.test.js tests/invite_nonce.test.js tests/qualite_savoir.test.js tests/lib.securite.1.test.js tests/lib.securite.2.test.js tests/lib.securite.3.test.js tests/lib.validation.1.test.js tests/lib.validation.2.test.js tests/envoi_ordres.test.js tests/messages_propres.test.js tests/saturation.test.js tests/identite_annee.test.js tests/storage_kv.test.js tests/utilitaires.test.js tests/register_regles.test.js tests/json_fichier.test.js tests/arret_propre.test.js tests/ecritures_tracees.test.js tests/timing.test.js tests/admin_regle.test.js tests/avis.test.js tests/consultation_profil.test.js tests/plans_email.test.js tests/monetisation.test.js tests/statique_securite.test.js",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

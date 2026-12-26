@@ -51,6 +51,8 @@
       'Hors ligne': 'Offline',
       'Reflechit...': 'Thinking...',
       'Serveur injoignable': 'Server unreachable',
+      'Serveur BLAMUNE injoignable. Envoyer ton message a un service tiers (text.pollinations.ai) sans cle ? Il peut etre indisponible ou conserver tes donnees.':
+        'BLAMUNE server unreachable. Send your message to a third-party service (text.pollinations.ai) without a key? It may be unavailable or retain your data.',
       'Statut inconnu': 'Unknown status',
       Rechercher: 'Search',
       Notifications: 'Notifications',
@@ -267,6 +269,8 @@
       'Hors ligne': 'Desconectado',
       'Reflechit...': 'Pensando...',
       'Serveur injoignable': 'Servidor inaccesible',
+      'Serveur BLAMUNE injoignable. Envoyer ton message a un service tiers (text.pollinations.ai) sans cle ? Il peut etre indisponible ou conserver tes donnees.':
+        'Servidor BLAMUNE inaccesible. ¿Enviar tu mensaje a un servicio externo (text.pollinations.ai) sin clave? Puede no estar disponible o conservar tus datos.',
       'Statut inconnu': 'Estado desconocido',
       Rechercher: 'Buscar',
       Notifications: 'Notificaciones',
@@ -475,6 +479,8 @@
       'Hors ligne': 'غير متصل',
       'Reflechit...': 'يفكر...',
       'Serveur injoignable': 'الخادم غير متاح',
+      'Serveur BLAMUNE injoignable. Envoyer ton message a un service tiers (text.pollinations.ai) sans cle ? Il peut etre indisponible ou conserver tes donnees.':
+        'خادم BLAMUNE غير متاح. هل ترسل رسالتك إلى خدمة خارجية (text.pollinations.ai) بدون مفتاح؟ قد تكون غير متاحة أو تحتفظ ببياناتك.',
       'Statut inconnu': 'حالة مجهولة',
       Rechercher: 'بحث',
       Notifications: 'الاشعارات',
@@ -683,6 +689,8 @@
       'Hors ligne': 'Òfliy',
       'Reflechit...': 'Ap reflechi...',
       'Serveur injoignable': 'Serveur pa reponn',
+      'Serveur BLAMUNE injoignable. Envoyer ton message a un service tiers (text.pollinations.ai) sans cle ? Il peut etre indisponible ou conserver tes donnees.':
+        'Sèvè BLAMUNE pa reponn. Voye mesaj ou a yon sèvis twazyèm pati (text.pollinations.ai) san kle? Li ka pa disponib oswa li ka kenbe done ou.',
       'Statut inconnu': 'Estati enkoni',
       Rechercher: 'Chèche',
       Notifications: 'Notifikasyon',

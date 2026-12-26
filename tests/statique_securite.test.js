@@ -69,28 +69,48 @@ test('servirFichier : sert un fichier ordinaire du dossier', (t) => {
 });
 
 test('servirFichier : refuse un lien symbolique qui sort de la racine', (t) => {
-  const dir = dossierTemporaire(t);
-  const externe = path.join(os.tmpdir(), 'blamune-hors-racine-' + process.pid + '.txt');
-  fs.writeFileSync(externe, 'secret');
-  t.after(() => fs.rmSync(externe, { force: true }));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blamune-statique-'));
+  const externe = fs.mkdtempSync(path.join(os.tmpdir(), 'blamune-hors-racine-'));
+  fs.writeFileSync(path.join(externe, 'secret.txt'), 'secret');
+  const lien = path.join(dir, 'lien');
+  t.after(() => {
+    try {
+      fs.unlinkSync(lien);
+    } catch (e) {
+      // deja retire ou jamais cree
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(externe, { recursive: true, force: true });
+  });
   try {
-    fs.symlinkSync(externe, path.join(dir, 'lien.txt'), 'file');
+    fs.symlinkSync(externe, lien, process.platform === 'win32' ? 'junction' : 'dir');
   } catch (e) {
     t.skip('lien symbolique indisponible : ' + (e.code || e.message));
     return;
   }
   const res = reponseFactice();
-  const traite = servirFichier(res, { path: '/lien.txt' }, dir, 'lien.txt');
+  const traite = servirFichier(res, { path: '/lien/secret.txt' }, dir, 'lien/secret.txt');
   assert.equal(traite, true);
   assert.equal(res.statusCode, 403, 'un lien hors racine doit etre refuse');
   assert.equal(res.fichiers.length, 0);
 });
 
-test('servirFichier : refuse un lien symbolique interne vers un fichier sensible', (t) => {
-  const dir = dossierTemporaire(t);
-  fs.writeFileSync(path.join(dir, 'secret.bak'), 'secret');
+test('servirFichier : refuse un lien interne dont la cible reelle est sensible', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blamune-statique-'));
+  const cible = path.join(dir, 'cible.bak');
+  fs.mkdirSync(cible);
+  fs.writeFileSync(path.join(cible, 'index.html'), '<p>secret</p>');
+  const lien = path.join(dir, 'lien.txt');
+  t.after(() => {
+    try {
+      fs.unlinkSync(lien);
+    } catch (e) {
+      // deja retire ou jamais cree
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
   try {
-    fs.symlinkSync(path.join(dir, 'secret.bak'), path.join(dir, 'lien.txt'), 'file');
+    fs.symlinkSync(cible, lien, process.platform === 'win32' ? 'junction' : 'dir');
   } catch (e) {
     t.skip('lien symbolique indisponible : ' + (e.code || e.message));
     return;

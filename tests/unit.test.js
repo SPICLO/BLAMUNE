@@ -723,7 +723,7 @@ test('secours IA tiers : confirmation explicite avant envoi et traductions', () 
   assert.ok(debut !== -1 && fin > debut, 'tenterIAEnLigne introuvable');
   const bloc = app.slice(debut, fin);
   const confirmation = bloc.indexOf('window.confirm(');
-  const envoi = bloc.indexOf('IA_Secours.repondreEnLigne');
+  const envoi = bloc.indexOf('await IA_Secours.repondreEnLigne');
   assert.ok(confirmation !== -1, 'confirmation absente avant le repli tiers');
   assert.ok(confirmation < envoi, 'la confirmation doit preceder l envoi au tiers');
   assert.ok(bloc.includes('text.pollinations.ai'), 'le service tiers doit etre nomme');

@@ -23,28 +23,29 @@ utilisateurs, déni de service par requête.
 
 ## Ce qui protège l'application
 
-| Mesure                                                                                    | Où                                                                 |
-| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Mots de passe en scrypt + sel aléatoire                                                   | `hashMdpScrypt`, migration automatique des anciens hachages sha256 |
-| **Aucun mot de passe dans le dépôt**                                                      | `ADMIN_MDP`, sinon génération aléatoire                            |
-| Verrouillage après 5 échecs de connexion (15 min)                                         | route `/login`                                                     |
-| Jeton secret par invite (256 bits, stocké **haché**)                                      | `lib/routes/compte.js`                                             |
-| Session persistante des comptes (180 j, jeton 256 bits **haché**, révocable par appareil) | `lib/session.js`, `extraireAuth`                                   |
-| Un uid d'invite seul ne suffit **jamais** : le jeton est exigé                            | `extraireAuth`                                                     |
-| Re-inscription d'une invite : nonce de /invite (10 min, usage unique)                     | `lib/routes/compte.js`, `POST /invite/jeton`                       |
-| Limititation de débit par IP, par clé et par utilisateur                                  | `lib/rate_limit.js`                                                |
-| Rate limiting **par route dédiée** (send, login, register, admin…)                        | `lib/securite.js` (`LIMITES_ROUTES`) + middleware `server.js`      |
-| Rôle admin par `ADMIN_PSEUDO` / `ADMIN_UID`                                               | `isAdminUid`                                                       |
-| En-têtes CSP, X-Frame-Options, HSTS, Referrer-Policy, Permissions                         | `lib/securite.js` (`appliquerEnTetesSecurite`) + middleware        |
-| Extensions sensibles non servies + garde anti-traversée                                   | `lib/routes/statique.js` + middleware global `server.js`           |
-| Fichiers de configuration servis en 404                                                   | `lib/securite.js` (`BLOCKED_NAMES`) + middleware global            |
-| Validation stricte des corps JSON (champs autorisés, tailles max)                         | `lib/validation.js` (`validerSend`, `validerPseudo`, etc.)         |
-| Validation stricte des UID (liste blanche, anti-traversée)                                | `lib/securite.js` (`uidValide`, `RE_UID_COMPTE`, `RE_UID_INVITE`)  |
-| Middleware d'erreur global (pas de crash silencieux)                                      | `server.js` (après toutes les routes)                              |
-| Mutations protégées par validation d'origine                                              | `server.js`, section ORIGINE (`POST/PUT/PATCH/DELETE`)             |
-| Conteneurs Docker sans privilège root                                                     | `Dockerfile` (`USER node`), `Dockerfile.bot` (`USER 10001`)        |
-| Secrets hors dépôt et hors image                                                          | `.gitignore`, `.dockerignore`, `local/.env.securise`               |
-| SSRF : redirections revalidées à chaque saut                                              | `lib/recherche_web.js` (`telecharger`)                             |
+| Mesure                                                                                     | Où                                                                          |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| Mots de passe en scrypt + sel aléatoire                                                    | `hashMdpScrypt`, migration automatique des anciens hachages sha256          |
+| **Aucun mot de passe dans le dépôt**                                                       | `ADMIN_MDP`, sinon génération aléatoire                                     |
+| Verrouillage après 5 échecs de connexion (15 min)                                          | route `/login`                                                              |
+| Jeton secret par invite (256 bits, stocké **haché**)                                       | `lib/routes/compte.js`                                                      |
+| Session persistante des comptes (180 j, jeton 256 bits **haché**, révocable par appareil)  | `lib/session.js`, `extraireAuth`                                            |
+| Un uid d'invite seul ne suffit **jamais** : le jeton est exigé                             | `extraireAuth`                                                              |
+| Re-inscription d'une invite : nonce de /invite (10 min, usage unique)                      | `lib/routes/compte.js`, `POST /invite/jeton`                                |
+| Limititation de débit par IP, par clé et par utilisateur                                   | `lib/rate_limit.js`                                                         |
+| Rate limiting **par route dédiée** (send, login, register, admin…)                         | `lib/securite.js` (`LIMITES_ROUTES`) + middleware `server.js`               |
+| Rôle admin par `ADMIN_PSEUDO` / `ADMIN_UID`                                                | `isAdminUid`                                                                |
+| En-têtes CSP, X-Frame-Options, HSTS, Referrer-Policy, Permissions                          | `lib/securite.js` (`appliquerEnTetesSecurite`) + middleware                 |
+| CORS sans wildcard : seule une origine de l'allowlist reçoit `Access-Control-Allow-Origin` | `server.js` (`CORS_ORIGINS`, `origineAutorisee`)                            |
+| Extensions sensibles non servies + garde anti-traversée (liens symboliques résolus)        | `lib/securite.js` (`estBloque`) + `lib/routes/statique.js` (`realpathSync`) |
+| Fichiers de configuration servis en 404                                                    | `lib/securite.js` (`BLOCKED_NAMES`) + middleware global                     |
+| Validation stricte des corps JSON (champs autorisés, tailles max)                          | `lib/validation.js` (`validerSend`, `validerPseudo`, etc.)                  |
+| Validation stricte des UID (liste blanche, anti-traversée)                                 | `lib/securite.js` (`uidValide`, `RE_UID_COMPTE`, `RE_UID_INVITE`)           |
+| Middleware d'erreur global (pas de crash silencieux)                                       | `server.js` (après toutes les routes)                                       |
+| Mutations protégées par validation d'origine                                               | `server.js`, section ORIGINE (`POST/PUT/PATCH/DELETE`)                      |
+| Conteneurs Docker sans privilège root                                                      | `Dockerfile` (`USER node`), `Dockerfile.bot` (`USER 10001`)                 |
+| Secrets hors dépôt et hors image                                                           | `.gitignore`, `.dockerignore`, `BLAMUNE_ENV_FILE` (hors OneDrive)           |
+| SSRF : redirections revalidées à chaque saut                                               | `lib/recherche_web.js` (`telecharger`)                                      |
 
 ## Nouveautés de sécurité (2026-11-09)
 
@@ -60,7 +61,7 @@ Les mesures suivantes ont été ajoutées lors de l'audit de sécurité :
 ### Détails des nouvelles protections
 
 - **Extensions bloquées étendues** : `.env`, `.ps1`, `.bat`, `.exe`, `.db`, `.log`, `.pem`, `.key`, `.crt`, `.gitignore`, `.dockerignore`, et tous les fichiers de configuration sensibles (`comptes.json`, `config.json`, `savoir.db`, `savoir.txt`, `replis.txt`, etc.) sont servis en 404.
-- **En-têtes de sécurité** : CSP, HSTS, X-Frame-Options (DENY), X-Content-Type-Options (nosniff), Referrer-Policy, Permissions-Policy appliqués sur **toutes** les réponses.
+- **En-têtes de sécurité** : CSP, HSTS, X-Frame-Options (DENY), X-Content-Type-Options (nosniff), Referrer-Policy (`strict-origin-when-cross-origin`) et Permissions-Policy (`microphone=(self)` pour la dictée vocale) appliqués sur **toutes** les réponses depuis `lib/securite.js`, sans `X-XSS-Protection` (obsolète).
 - **Rate limiting par route** : `/send` (30/min IP, 20/min uid), `/login` (10/min IP), `/register` (5/min IP), `/admin` (5/min IP), `/historique` (30/min uid), `/stats` (10/min uid), `/push` (5/min uid), `/invite` (10/min IP).
 - **CSRF / origine des mutations** : les requêtes mutantes (POST/PUT/PATCH/DELETE) d'une origine tierce, `null`, ou d'un `Sec-Fetch-Site: cross-site` sans `Origin` reçoivent un 403 (`server.js`, section ORIGINE). Les origines de confiance se déclarent par `CORS_ORIGINS` (séparateur espace).
 

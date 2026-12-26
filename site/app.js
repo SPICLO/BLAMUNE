@@ -2479,6 +2479,14 @@ async function tenterIAEnLigne(surDelta) {
   if (imageChoisie) return { fait: false };
   var hist = historiquePourIA();
   if (hist.length === 0) return { fait: false };
+  if (
+    !window.confirm(
+      T_(
+        'Serveur BLAMUNE injoignable. Envoyer ton message a un service tiers (text.pollinations.ai) sans cle ? Il peut etre indisponible ou conserver tes donnees.'
+      )
+    )
+  )
+    return { fait: false };
   majStatut('pense', 'IA en ligne (repli direct)...');
   try {
     await IA_Secours.repondreEnLigne(hist, surDelta);

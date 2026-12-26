@@ -121,6 +121,9 @@ const app = express();
 // qui pourrait modifier l'etat. Les routes de fichiers les verifient
 // aussi, mais ce garde est la derniere ligne de defense.
 app.use((req, res, next) => {
+  // Une seule source pour les en-tetes : meme les 404 de ce garde en heritent.
+  securite.appliquerEnTetesSecurite(res);
+
   // Bloquer les extensions interdites
   const ext = path.extname(req.path).toLowerCase();
   if (securite.estBloque(ext) || securite.estBloque(req.path)) {
@@ -134,9 +137,6 @@ app.use((req, res, next) => {
       return res.status(404).send('Non autorise');
     }
   }
-
-  // Appliquer les en-tetes de securite sur TOUTES les reponses
-  securite.appliquerEnTetesSecurite(res);
 
   // Rate limiting par route (avant les handlers de route)
   const route = req.path
@@ -358,19 +358,20 @@ app.use((req, res, next) => {
   const reqPath = req.path.toLowerCase();
   if (SENSITIVE_FILES.some((f) => reqPath.endsWith(f))) return res.status(404).end();
   const origin = req.headers.origin || '';
-  let corsOrigin = '*';
-  if (origin && origin !== 'null') {
-    corsOrigin = origineAutorisee(origin) ? origin : '';
-  } else if (origin === 'null') {
-    corsOrigin = '';
+  // Ne jamais renvoyer de wildcard : l'en-tete n'est pose que pour une
+  // origine explicitement autorisee (sinon absent, le navigateur bloque).
+  if (origin && origin !== 'null' && origineAutorisee(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Content-Type, X-UID, X-EGO, X-Jeton, X-Session, X-Invite-Nonce'
+    );
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Length');
   }
-  res.setHeader('Access-Control-Allow-Origin', corsOrigin);
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'Content-Type, X-UID, X-EGO, X-Jeton, X-Session, X-Invite-Nonce'
-  );
-  res.setHeader('Access-Control-Expose-Headers', 'Content-Length');
+  // La reponse depend de l'Origin : evite qu'un cache partage melange les
+  // variantes (surtout pour /journal en Cache-Control public).
+  res.vary('Origin');
   // no-store : le corps d'une reponse API change d'un utilisateur a
   // l'autre, aucun entrepot ne doit la garder. Les assets publics de
   // site/ y derogent (voir ASSETS_PUBLICS_RE ci-dessus) : leur corps ne
@@ -380,28 +381,6 @@ app.use((req, res, next) => {
     (req.method === 'GET' && (reqPath === '/app' || reqPath === '/app/')) ||
     (req.method === 'GET' && ASSETS_PUBLICS_RE.test(reqPath) && !reqPath.startsWith('/admin'));
   if (!assetPublic) res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('X-XSS-Protection', '1; mode=block');
-  res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-  // Fonctions puissantes interdites, sauf la dictée vocale (site/app.js
-  // écrite dans le champ par SpeechRecognition, qui dépend du micro) :
-  // geolocalisation et caméra n'ont aucun usage ici.
-  res.setHeader('Permissions-Policy', 'geolocation=(), camera=(), microphone=(self), payment=()');
-  // CSP serree : tout le code est servi depuis 'self' (ici-meme) ; le seul
-  // appel sortant legitime est le palier de secours direct vers
-  // text.pollinations.ai (site/ia-secours.js, sans cle ni script externe).
-  // Les domains Hugging Face et 'wasm-unsafe-eval' n'existaient que pour
-  // l'ancien IA hors-ligne WebLLM, retire : sans eux, toute injection du
-  // style "charger du code ou parler a l'etranger" est refusee par la page.
-  // frame-ancestors renforce X-Frame-Options (convertit en erreur dans les
-  // navigateurs modernes), base-uri et form-action ferment les messages
-  // qui tenteraient de rediriger une soumission ou une balise <base>.
-  //
-  // style-src ne contient plus 'unsafe-inline' : tous les styles inline
-  // ont ete migres vers des classes CSS (site/style.css).
-  res.setHeader('Content-Security-Policy', securite.CSP);
   if (req.method === 'OPTIONS') return res.status(204).end();
   next();
 });
