@@ -33,6 +33,12 @@ test('bloque les bases de donnÃ©es et logs', () => {
   assert.ok(estBloque('backup.bak'));
 });
 
+test('bloque les extensions sensibles ajoutees (.sql, .config)', () => {
+  assert.ok(estBloque('dump.sql'));
+  assert.ok(estBloque('application.config'));
+  assert.ok(estBloque('deploy.sh'));
+});
+
 test('bloque les certificats ou clÃ©s', () => {
   assert.ok(estBloque('key.pem'));
   assert.ok(estBloque('cert.key'));

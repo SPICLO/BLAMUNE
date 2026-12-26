@@ -92,6 +92,9 @@ test('appliquerEnTetesSecurite: ajoute les en-tetes de securite', () => {
   assert.ok(res.headers['Content-Security-Policy']);
   assert.ok(!res.headers['Content-Security-Policy'].includes('unsafe-inline'));
   assert.ok(res.headers['Content-Security-Policy'].includes("default-src 'self'"));
+  assert.equal(res.headers['Referrer-Policy'], 'strict-origin-when-cross-origin');
+  assert.ok(res.headers['Permissions-Policy'].includes('microphone=(self)'));
+  assert.equal(res.headers['X-XSS-Protection'], undefined);
 });
 
 // ------------------------------------------------------------------

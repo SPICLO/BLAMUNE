@@ -711,7 +711,37 @@ test('cache du service worker : la version suit les fichiers du site', () => {
   const sw = lire('site/sw.js');
   assert.ok(/const CACHE = 'blamune-v\d+';/.test(sw), 'nom de cache introuvable');
   assert.ok(
-    sw.includes("'blamune-v37'"),
+    sw.includes("'blamune-v38'"),
     'le cache doit etre bumpe quand style.css, app.js et index.html changent'
+  );
+});
+
+test('secours IA tiers : confirmation explicite avant envoi et traductions', () => {
+  const app = lire('site/app.js');
+  const debut = app.indexOf('async function tenterIAEnLigne');
+  const fin = app.indexOf('// Lecture d', debut);
+  assert.ok(debut !== -1 && fin > debut, 'tenterIAEnLigne introuvable');
+  const bloc = app.slice(debut, fin);
+  const confirmation = bloc.indexOf('window.confirm(');
+  const envoi = bloc.indexOf('IA_Secours.repondreEnLigne');
+  assert.ok(confirmation !== -1, 'confirmation absente avant le repli tiers');
+  assert.ok(confirmation < envoi, 'la confirmation doit preceder l envoi au tiers');
+  assert.ok(bloc.includes('text.pollinations.ai'), 'le service tiers doit etre nomme');
+  const langues = lire('site/langues.js');
+  const cle =
+    'Serveur BLAMUNE injoignable. Envoyer ton message a un service tiers (text.pollinations.ai) sans cle ? Il peut etre indisponible ou conserver tes donnees.';
+  const occurrences = langues.split(cle).length - 1;
+  assert.ok(occurrences >= 4, 'avertissement tiers a traduire dans les 4 langues');
+});
+
+test('tests de securite : integres a npm test et doublon supprime', () => {
+  const pkg = JSON.parse(lire('package.json'));
+  assert.ok(
+    pkg.scripts.test.includes('tests/int.securite.test.js'),
+    'tests/int.securite.test.js doit tourner dans npm test'
+  );
+  assert.ok(
+    !fs.existsSync(path.join(RACINE, 'tests/lib.securite.test.js')),
+    'le doublon tests/lib.securite.test.js doit etre supprime'
   );
 });
