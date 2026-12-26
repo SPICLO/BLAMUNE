@@ -38,8 +38,8 @@ export default [
     }
   },
   {
-    // Code navigateur (site/, admin/, blamune-site/) : globales du DOM.
-    files: ['site/**/*.js', 'admin/**/*.js', 'blamune-site/**/*.js'],
+    // Code navigateur (site/, admin/) : globales du DOM.
+    files: ['site/**/*.js', 'admin/**/*.js'],
     languageOptions: {
       sourceType: 'script',
       globals: {
@@ -47,7 +47,7 @@ export default [
         document: 'readonly',
         navigator: 'readonly',
         localStorage: 'readonly',
-        // site/, admin/, blamune-site/ : animations d'apparition au scroll
+        // site/, admin/ : animations d'apparition au scroll
         IntersectionObserver: 'readonly',
         fetch: 'readonly',
         self: 'readonly',
@@ -88,38 +88,6 @@ export default [
         beforeEach: 'readonly',
         afterEach: 'readonly'
       }
-    }
-  },
-  {
-    // vitrine/app.js : PROJETS est pose par vitrine/projets.js (script
-    // classique charge AVANT app.js, cf. vitrine/index.html).
-    files: ['vitrine/app.js'],
-    languageOptions: {
-      sourceType: 'script',
-      globals: {
-        PROJETS: 'readonly',
-        document: 'readonly',
-        window: 'readonly',
-        fetch: 'readonly',
-        location: 'readonly'
-      }
-    }
-  },
-  {
-    // vitrine/projets.js : declare lui-meme PROJETS, pas de global a
-    // prefetcher ; le varsIgnorePattern couvre l'absence d'usage local.
-    files: ['vitrine/projets.js'],
-    languageOptions: {
-      sourceType: 'script',
-      globals: {
-        document: 'readonly'
-      }
-    },
-    rules: {
-      'no-unused-vars': [
-        'warn',
-        { args: 'none', caughtErrors: 'none', varsIgnorePattern: '^PROJETS$' }
-      ]
     }
   },
   {
